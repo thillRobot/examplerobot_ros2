@@ -1,0 +1,86 @@
+<?xml version="1.0" ?>
+<!-- Tool on link_06: a two-finger parallel gripper and a wrist camera, built from simple boxes.
+     The tool axis is +z of link_06. The 'end_effector' frame (0.25 m out, between the fingertips)
+     is the point MoveIt moves. -->
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro">
+
+  <material name="gripper_gray">
+    <color rgba="0.35 0.35 0.38 1.0" />
+  </material>
+  <material name="finger_black">
+    <color rgba="0.1 0.1 0.1 1.0" />
+  </material>
+
+  <xacro:macro name="box_link" params="name size xyz mass material">
+    <link name="${name}">
+      <inertial>
+        <origin xyz="${xyz}" />
+        <mass value="${mass}" />
+        <inertia ixx="0.0001" ixy="0" ixz="0" iyy="0.0001" iyz="0" izz="0.0001" />
+      </inertial>
+      <visual>
+        <origin xyz="${xyz}" />
+        <geometry><box size="${size}" /></geometry>
+        <material name="${material}" />
+      </visual>
+      <collision>
+        <origin xyz="${xyz}" />
+        <geometry><box size="${size}" /></geometry>
+      </collision>
+    </link>
+  </xacro:macro>
+
+  <!-- Palm, on the tip of link_06 -->
+  <xacro:box_link name="gripper_base" size="0.06 0.16 0.04" xyz="0 0 0.02" mass="0.3" material="gripper_gray" />
+  <joint name="link_06__gripper_base" type="fixed">
+    <parent link="link_06" />
+    <child link="gripper_base" />
+    <origin xyz="0 0 0.14" />
+  </joint>
+
+  <!-- Fingers: each slides 0 (closed) to 0.06 m (open) away from the middle.
+       The limits have 1 mm of slack: in Gazebo a joint that sits exactly on a limit can get stuck. -->
+  <xacro:macro name="finger" params="side direction">
+    <xacro:box_link name="gripper_${side}_finger" size="0.02 0.015 0.09" xyz="0 0 0.045" mass="0.05" material="finger_black" />
+    <joint name="gripper_${side}_finger_joint" type="prismatic">
+      <parent link="gripper_base" />
+      <child link="gripper_${side}_finger" />
+      <origin xyz="0 ${direction * 0.0075} 0.04" />
+      <axis xyz="0 ${direction} 0" />
+      <limit lower="-0.001" upper="0.061" effort="50" velocity="0.1" />
+    </joint>
+  </xacro:macro>
+  <xacro:finger side="left" direction="1" />
+  <xacro:finger side="right" direction="-1" />
+
+  <!-- Wrist camera on the side of the palm, looking along the tool axis -->
+  <xacro:box_link name="camera_link" size="0.02 0.05 0.03" xyz="0 0 0" mass="0.05" material="finger_black" />
+  <joint name="gripper_base__camera_link" type="fixed">
+    <parent link="gripper_base" />
+    <child link="camera_link" />
+    <origin xyz="0.045 0 0.02" rpy="0 -1.5708 0" />  <!-- camera x axis (its view direction) = tool z axis -->
+  </joint>
+
+  <!-- ROS camera convention: z forward, x right, y down -->
+  <link name="camera_optical_frame" />
+  <joint name="camera_link__camera_optical_frame" type="fixed">
+    <parent link="camera_link" />
+    <child link="camera_optical_frame" />
+    <origin rpy="-1.5708 0 -1.5708" />
+  </joint>
+
+  <gazebo reference="camera_link">
+    <sensor name="wrist_camera" type="camera">
+      <topic>camera/image</topic>
+      <gz_frame_id>camera_optical_frame</gz_frame_id>
+      <update_rate>15</update_rate>
+      <always_on>true</always_on>
+      <camera>
+        <horizontal_fov>1.2</horizontal_fov>
+        <image><width>640</width><height>480</height></image>
+        <clip><near>0.02</near><far>10</far></clip>
+      </camera>
+    </sensor>
+  </gazebo>
+
+</robot>

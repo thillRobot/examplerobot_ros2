@@ -1,44 +1,62 @@
-FROM ros:noetic-robot-focal
+# examplerobot dev image: Ubuntu 24.04 + ROS 2 Jazzy + Gazebo Harmonic + MoveIt 2 + Claude Code
+# (the previous ROS 1 Noetic image is kept as Dockerfile.noetic)
+FROM osrf/ros:jazzy-desktop-full
+
+ARG USERNAME=dev
+ARG USER_UID=1000
+ARG USER_GID=1000
 
 ENV DEBIAN_FRONTEND=noninteractive
 ENV NVIDIA_VISIBLE_DEVICES=all
 ENV NVIDIA_DRIVER_CAPABILITIES=graphics,utility,compute
+ENV ROS_DISTRO=jazzy
 
 SHELL ["/bin/bash", "-c"]
 
-# --- Fix the expired ROS apt signing key (expired June 2025) ---
-# The key baked into the old ros:noetic image makes every `apt update` fail,
-# so drop the old source list, fetch the current key, and re-add the repo.
-RUN rm -f /etc/apt/sources.list.d/ros1-latest.list \
-          /etc/apt/sources.list.d/ros1-snapshots.list \
-          /usr/share/keyrings/ros1-latest-archive-keyring.gpg && \
-    apt-get update && apt-get install -y --no-install-recommends curl ca-certificates gnupg && \
-    curl -sSL https://raw.githubusercontent.com/ros/rosdistro/master/ros.key \
-        -o /usr/share/keyrings/ros-archive-keyring.gpg && \
-    echo "deb [signed-by=/usr/share/keyrings/ros-archive-keyring.gpg] http://packages.ros.org/ros/ubuntu focal main" \
-        > /etc/apt/sources.list.d/ros1.list && \
-    apt-get update
+# --- ROS 2 / Gazebo Harmonic / MoveIt 2 packages + dev tools ---
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        sudo curl ca-certificates git vim less ripgrep build-essential \
+        python3-pip python3-venv \
+        python3-colcon-common-extensions python3-rosdep python3-vcstool \
+        ros-jazzy-ros-gz \
+        ros-jazzy-gz-ros2-control \
+        ros-jazzy-ros2-control ros-jazzy-ros2-controllers \
+        ros-jazzy-xacro \
+        ros-jazzy-robot-state-publisher \
+        ros-jazzy-joint-state-publisher-gui \
+        ros-jazzy-rviz2 \
+        ros-jazzy-moveit \
+        ros-jazzy-moveit-servo \
+        ros-jazzy-cv-bridge \
+        ros-jazzy-rqt-image-view \
+    && rm -rf /var/lib/apt/lists/*
 
-# --- Tools + ROS packages (MoveIt from apt instead of a source build) ---
-RUN apt-get install -y --no-install-recommends \
-        apt-utils build-essential vim git python3-pip \
-        python3-catkin-tools python3-wstool python3-rosdep \
-        ros-noetic-rviz ros-noetic-joint-state-publisher-gui \
-        ros-noetic-gazebo-ros ros-noetic-gazebo-ros-pkgs ros-noetic-gazebo-ros-control \
-        ros-noetic-rqt-reconfigure ros-noetic-rqt-publisher \
-        ros-noetic-controller-manager ros-noetic-ros-control ros-noetic-ros-controllers \
-        ros-noetic-rviz-visual-tools \
-        ros-noetic-moveit ros-noetic-moveit-visual-tools ros-noetic-moveit-servo \
-        ros-noetic-cv-bridge ros-noetic-image-view && \
-    rm -rf /var/lib/apt/lists/*
+# --- Non-root user (Claude Code and Gazebo are happier not running as root) ---
+# Ubuntu 24.04 images ship a default 'ubuntu' user at UID 1000; remove it so ours can take that UID.
+RUN (userdel -r ubuntu 2>/dev/null || true) && \
+    groupadd --gid ${USER_GID} ${USERNAME} && \
+    useradd --uid ${USER_UID} --gid ${USER_GID} -m -s /bin/bash ${USERNAME} && \
+    echo "${USERNAME} ALL=(ALL) NOPASSWD:ALL" > /etc/sudoers.d/${USERNAME} && \
+    chmod 0440 /etc/sudoers.d/${USERNAME}
 
-RUN rosdep update || true
+USER ${USERNAME}
+ENV HOME=/home/${USERNAME}
+ENV ROS_WS=/home/${USERNAME}/ws
+WORKDIR ${ROS_WS}
 
-EXPOSE 11345
+RUN mkdir -p ${ROS_WS}/src ${HOME}/.claude && \
+    rosdep update --rosdistro ${ROS_DISTRO} || true
 
-COPY ./examplerobot_entrypoint.sh /
-RUN chmod +x /examplerobot_entrypoint.sh
+# --- Claude Code (native installer -> ~/.local/bin/claude) ---
+RUN curl -fsSL https://claude.ai/install.sh | bash
+ENV PATH="${HOME}/.local/bin:${PATH}"
+
+# Source ROS in every interactive shell (including shells Claude Code opens)
+RUN { echo 'source /opt/ros/jazzy/setup.bash'; \
+      echo '[ -f "$ROS_WS/install/setup.bash" ] && source "$ROS_WS/install/setup.bash"'; \
+    } >> ${HOME}/.bashrc
+
+COPY --chmod=755 ./examplerobot_entrypoint.sh /examplerobot_entrypoint.sh
 
 ENTRYPOINT ["/examplerobot_entrypoint.sh"]
-
 CMD ["bash"]

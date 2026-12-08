@@ -18,16 +18,6 @@
       <parent link="${parent}" />
       <child link="${child}" />
     </joint>
-    <transmission name="trans_${name}">
-      <type>transmission_interface/SimpleTransmission</type>
-      <joint name="${name}">
-        <hardwareInterface>hardware_interface/EffortJointInterface</hardwareInterface>
-      </joint>
-      <actuator name="motor_${name}">
-        <hardwareInterface>hardware_interface/EffortJointInterface</hardwareInterface>
-        <mechanicalReduction>1</mechanicalReduction>
-      </actuator>
-    </transmission>
   </xacro:macro>
   
   <!-- macro for base link from stl - the base_link does not need inertial parameter because it does not move -->
@@ -89,10 +79,5 @@
     </link>
   </xacro:macro>
 
-  <gazebo>
-   <plugin name="gazebo_ros_control" filename="libgazebo_ros_control.so">
-    <robotNamespace>/examplerobot</robotNamespace>
-   </plugin>
-  </gazebo>
 
 </robot>

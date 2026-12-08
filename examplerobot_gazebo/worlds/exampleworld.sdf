@@ -1,0 +1,103 @@
+<?xml version="1.0" ?>
+<!-- The examplerobot scene: a raised platform (top at z = 1.0 m) with a 2 x 2 m table and a PC.
+     The meshes and textures in exampleworld/ are made from the original exampleworld.dae by
+     tools/make_exampleworld_assets.py (which also sets the table size). The table top is at z = 1.767 m. -->
+<sdf version="1.9">
+  <world name="exampleworld">
+
+    <!-- Simulation systems; Sensors renders the robot's wrist camera -->
+    <plugin filename="gz-sim-physics-system" name="gz::sim::systems::Physics" />
+    <plugin filename="gz-sim-user-commands-system" name="gz::sim::systems::UserCommands" />
+    <plugin filename="gz-sim-scene-broadcaster-system" name="gz::sim::systems::SceneBroadcaster" />
+    <plugin filename="gz-sim-sensors-system" name="gz::sim::systems::Sensors">
+      <render_engine>ogre2</render_engine>
+    </plugin>
+
+    <light type="directional" name="sun">
+      <cast_shadows>true</cast_shadows>
+      <pose>0 0 10 0 0 0</pose>
+      <diffuse>0.8 0.8 0.8 1</diffuse>
+      <specular>0.2 0.2 0.2 1</specular>
+      <direction>-0.5 0.1 -0.9</direction>
+    </light>
+
+    <model name="ground_plane">
+      <static>true</static>
+      <link name="link">
+        <collision name="collision">
+          <geometry><plane><normal>0 0 1</normal><size>100 100</size></plane></geometry>
+        </collision>
+        <visual name="visual">
+          <geometry><plane><normal>0 0 1</normal><size>100 100</size></plane></geometry>
+          <material>
+            <ambient>0.6 0.6 0.6 1</ambient>
+            <diffuse>0.6 0.6 0.6 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+
+    <model name="exampleworld">
+      <static>true</static>
+      <link name="body">
+        <visual name="floor">
+          <geometry><mesh><uri>exampleworld/floor.obj</uri></mesh></geometry>
+          <material>
+            <diffuse>1 1 1 1</diffuse>
+            <pbr><metal>
+              <albedo_map>exampleworld/floor_tiles.png</albedo_map>
+              <roughness>0.7</roughness>
+              <metalness>0.0</metalness>
+            </metal></pbr>
+          </material>
+        </visual>
+        <visual name="table_top">
+          <geometry><mesh><uri>exampleworld/table_top.obj</uri></mesh></geometry>
+          <material>
+            <diffuse>1 1 1 1</diffuse>
+            <pbr><metal>
+              <albedo_map>exampleworld/wood.png</albedo_map>
+              <roughness>0.6</roughness>
+              <metalness>0.0</metalness>
+            </metal></pbr>
+          </material>
+        </visual>
+        <visual name="table_frame">
+          <geometry><mesh><uri>exampleworld/table_frame.obj</uri></mesh></geometry>
+          <material>
+            <diffuse>1 1 1 1</diffuse>
+            <pbr><metal>
+              <albedo_map>exampleworld/brushed_metal.png</albedo_map>
+              <roughness>0.4</roughness>
+              <metalness>0.3</metalness>
+            </metal></pbr>
+          </material>
+        </visual>
+        <visual name="pc">
+          <geometry><mesh><uri>exampleworld/pc.obj</uri></mesh></geometry>
+          <material>
+            <diffuse>1 1 1 1</diffuse>
+            <pbr><metal>
+              <albedo_map>exampleworld/plastic.png</albedo_map>
+              <roughness>0.5</roughness>
+              <metalness>0.0</metalness>
+            </metal></pbr>
+          </material>
+        </visual>
+        <collision name="floor">
+          <geometry><mesh><uri>exampleworld/floor.obj</uri></mesh></geometry>
+        </collision>
+        <collision name="table_top">
+          <geometry><mesh><uri>exampleworld/table_top.obj</uri></mesh></geometry>
+        </collision>
+        <collision name="table_frame">
+          <geometry><mesh><uri>exampleworld/table_frame.obj</uri></mesh></geometry>
+        </collision>
+        <collision name="pc">
+          <geometry><mesh><uri>exampleworld/pc.obj</uri></mesh></geometry>
+        </collision>
+      </link>
+    </model>
+
+  </world>
+</sdf>

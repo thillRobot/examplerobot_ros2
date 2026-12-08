@@ -5,7 +5,13 @@
   <!-- BGN - Include -->
   <xacro:include filename="$(find examplerobot_description)/urdf/robot-parameters.xacro" />
   <xacro:include filename="$(find examplerobot_description)/urdf/links-joints.xacro" />
+  <xacro:include filename="$(find examplerobot_description)/urdf/ros2_control.xacro" />
+  <xacro:include filename="$(find examplerobot_description)/urdf/gripper_camera.xacro" />
   <!-- END - Include -->
+
+  <material name="light_black">
+    <color rgba="0.2 0.2 0.2 1.0" />
+  </material>
   
   <!-- BGN - Robot description -->
 
@@ -79,17 +85,18 @@
               meshfile="package://examplerobot_description/meshes/modified_dh/link6.stl"
               meshscale=".001 .001 .001" />    
 
-  <!-- Link 7 - end_effector -->  
-  <xacro:link_mesh name="${link_07_name}"
-              origin_rpy="0 0 0" origin_xyz="0 0 0"
-              mass="1.0"
-              ixx="1.3235" ixy="0" ixz="0"
-              iyy="1.3235" iyz="0"
-              izz="0.9655"
-              meshfile="package://examplerobot_description/meshes/modified_dh/end_effector.stl"
-              meshscale=".001 .001 .001" />        
+  <!-- Link 7 - end_effector: the tool point between the gripper fingertips (see gripper_camera.xacro) -->
+  <link name="${link_07_name}" />
   
-  <!-- Joint 0 - world__base_link - fixed robot --> 
+  <!-- Joint 0 - world__base_link - fixed robot -->
+  <!-- In Gazebo, bolt base_link to the world where the robot is spawned. This joint exists only
+       in Gazebo: a URDF 'world' link would clash with the virtual joint in the MoveIt SRDF. -->
+  <gazebo>
+    <joint name="world__base_link" type="fixed">
+      <parent>world</parent>
+      <child>base_link</child>
+    </joint>
+  </gazebo>
   <!--
   <link name="world"/>
   <xacro:ref_joint name="world__${link_00_name}" type="fixed"
@@ -162,10 +169,5 @@
            parent="link_06" child="end_effector" />     
                     
   <!-- END - Robot description -->
-  
-  <gazebo>
-    <plugin name="gazebo_ros_control" filename="libgazebo_ros_control.so">
-    </plugin>
-  </gazebo>
   
 </robot>

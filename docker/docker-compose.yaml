@@ -1,40 +1,55 @@
+# ROS 2 Jazzy dev container for examplerobot (+ Claude Code)
+#
+#   export ROS_WS_PATH=~/examplerobot_ws      # folder that contains src/examplerobot_ros2
+#   xhost +local:
+#   docker compose build
+#   docker compose run --rm dev               # shell in the container; run `claude` there
+#
+# The old ROS 1 Noetic image is in Dockerfile.noetic (build it with: docker build -f Dockerfile.noetic -t examplerobot:noetic .)
+
 services:
-  examplerobot-gazebo:
-    build: .
-    command: roslaunch examplerobot_gazebo examplerobot_gazebo.launch
+  dev:
+    build:
+      context: .
+      args:
+        USER_UID: ${UID:-1000}
+        USER_GID: ${GID:-1000}
+    image: examplerobot:jazzy
+    network_mode: host          # ROS 2 DDS discovery + Gazebo GUI
+    ipc: host                   # shared memory for DDS / Gazebo rendering
+    stdin_open: true
+    tty: true
     environment:
-      DISPLAY: $DISPLAY
+      DISPLAY: ${DISPLAY}
+      QT_X11_NO_MITSHM: "1"
+      ROS_DOMAIN_ID: ${ROS_DOMAIN_ID:-0}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}   # optional; otherwise log in with `claude`
+      CLAUDE_CODE_OAUTH_TOKEN: ${CLAUDE_CODE_OAUTH_TOKEN:-}   # optional; from `claude setup-token`
     volumes:
-      - /tmp/.X11-unix:/tmp/.X11-unix
-      - ~/.Xauthority:/root/.Xauthority
-      - $CATKIN_WS_PATH/src:/home/examplerobot_ws/src
-      # - $MOVEIT_WS_PATH/src:/home/moveit_ws/src 
-  examplerobot-ompl:
-    build: .
-    command: roslaunch examplerobot_interface examplerobot_interface_ompl.launch
-    environment:
-      DISPLAY: $DISPLAY
-    volumes:
-      - /tmp/.X11-unix:/tmp/.X11-unix
-      - ~/.Xauthority:/root/.Xauthority
-      - $CATKIN_WS_PATH/src:/home/examplerobot_ws/src
-      # - $MOVEIT_WS_PATH/src:/home/moveit_ws/src 
+      - /tmp/.X11-unix:/tmp/.X11-unix:rw
+      - ${ROS_WS_PATH:?set ROS_WS_PATH to your workspace folder}/src:/home/dev/ws/src
+      - claude-config:/home/dev/.claude          # keeps Claude Code login/settings between runs
+      - /media/thill/d145fdc7-1bf8-4eb0-b875-43aa0de86748/datasets/ModelNet40:/home/dev/ws/ModelNet40
+    # Uncomment for NVIDIA GPU rendering (needs nvidia-container-toolkit on the host)
+    # deploy:
+    #   resources:
+    #     reservations:
+    #       devices:
+    #         - driver: nvidia
+    #           count: all
+    #           capabilities: [gpu]
 
-  examplerobot-servo:
-    build: .
-    command: roslaunch examplerobot_interface examplerobot_interface_servo.launch
+  gazebo:
+    extends: dev
     environment:
-      DISPLAY: $DISPLAY
-    volumes:
-      - /tmp/.X11-unix:/tmp/.X11-unix
-      - ~/.Xauthority:/root/.Xauthority
-      - $CATKIN_WS_PATH/src:/home/examplerobot_ws/src
+      BUILD_ON_START: "1"
+    command: ros2 launch examplerobot_gazebo examplerobot_gazebo.launch.py
 
-  debug:
-    build: .
+  moveit:
+    extends: dev
     environment:
-      DISPLAY: $DISPLAY
-    volumes:
-      - /tmp/.X11-unix:/tmp/.X11-unix
-      - ~/.Xauthority:/root/.Xauthority
-      - $CATKIN_WS_PATH/src:/home/examplerobot_ws/src    
+      BUILD_ON_START: "1"
+    command: ros2 launch examplerobot_moveit_config moveit_gazebo.launch.py
+
+volumes:
+  claude-config:

@@ -1,0 +1,44 @@
+FROM ros:noetic-robot-focal
+
+ENV DEBIAN_FRONTEND=noninteractive
+ENV NVIDIA_VISIBLE_DEVICES=all
+ENV NVIDIA_DRIVER_CAPABILITIES=graphics,utility,compute
+
+SHELL ["/bin/bash", "-c"]
+
+# --- Fix the expired ROS apt signing key (expired June 2025) ---
+# The key baked into the old ros:noetic image makes every `apt update` fail,
+# so drop the old source list, fetch the current key, and re-add the repo.
+RUN rm -f /etc/apt/sources.list.d/ros1-latest.list \
+          /etc/apt/sources.list.d/ros1-snapshots.list \
+          /usr/share/keyrings/ros1-latest-archive-keyring.gpg && \
+    apt-get update && apt-get install -y --no-install-recommends curl ca-certificates gnupg && \
+    curl -sSL https://raw.githubusercontent.com/ros/rosdistro/master/ros.key \
+        -o /usr/share/keyrings/ros-archive-keyring.gpg && \
+    echo "deb [signed-by=/usr/share/keyrings/ros-archive-keyring.gpg] http://packages.ros.org/ros/ubuntu focal main" \
+        > /etc/apt/sources.list.d/ros1.list && \
+    apt-get update
+
+# --- Tools + ROS packages (MoveIt from apt instead of a source build) ---
+RUN apt-get install -y --no-install-recommends \
+        apt-utils build-essential vim git python3-pip \
+        python3-catkin-tools python3-wstool python3-rosdep \
+        ros-noetic-rviz ros-noetic-joint-state-publisher-gui \
+        ros-noetic-gazebo-ros ros-noetic-gazebo-ros-pkgs ros-noetic-gazebo-ros-control \
+        ros-noetic-rqt-reconfigure ros-noetic-rqt-publisher \
+        ros-noetic-controller-manager ros-noetic-ros-control ros-noetic-ros-controllers \
+        ros-noetic-rviz-visual-tools \
+        ros-noetic-moveit ros-noetic-moveit-visual-tools ros-noetic-moveit-servo \
+        ros-noetic-cv-bridge ros-noetic-image-view && \
+    rm -rf /var/lib/apt/lists/*
+
+RUN rosdep update || true
+
+EXPOSE 11345
+
+COPY ./examplerobot_entrypoint_noetic.sh /examplerobot_entrypoint.sh
+RUN chmod +x /examplerobot_entrypoint.sh
+
+ENTRYPOINT ["/examplerobot_entrypoint.sh"]
+
+CMD ["bash"]
