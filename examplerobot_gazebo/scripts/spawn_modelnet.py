@@ -4,6 +4,7 @@
   ros2 run examplerobot_gazebo spawn_modelnet.py cup                  # first cup in ModelNet40/cup/test
   ros2 run examplerobot_gazebo spawn_modelnet.py bottle --index 3 --size 0.2 --x 0.38 --y -0.5
   ros2 run examplerobot_gazebo spawn_modelnet.py /path/to/model.off
+  ros2 run examplerobot_gazebo spawn_modelnet.py guitar --index 1 --size 1.4 --flip   # upside down
 
 ModelNet40 meshes (.off) have no units or colors. Each object is scaled so its largest side is
 --size metres, saved as STL in ~/.cache/examplerobot_modelnet (the mesh for looks, its convex
@@ -92,15 +93,19 @@ def main():
     parser.add_argument('--index', type=int, default=0, help='which file of the category (sorted, test split)')
     parser.add_argument('--size', type=float, default=0.15, help='largest side of the object [m]')
     parser.add_argument('--mass', type=float, default=0.3, help='[kg]')
-    parser.add_argument('--x', type=float, default=0.75, help='default: 0.45 m in front of the robot')
-    parser.add_argument('--y', type=float, default=-0.45)
+    parser.add_argument('--x', type=float, default=1.10, help='default: 0.45 m in front of the robot')
+    parser.add_argument('--y', type=float, default=0.0)
     parser.add_argument('--z', type=float, default=TABLE_TOP_Z + 0.03, help='height of the object bottom')
     parser.add_argument('--yaw', type=float, default=0.0)
+    parser.add_argument('--flip', action='store_true', help='turn the object upside down (180 deg about x)')
     args = parser.parse_args()
 
     path = find_off(args.model, args.index)
     name = os.path.splitext(os.path.basename(path))[0]
     vertices, triangles = read_off(path)
+    if args.flip:  # a rotation, not a mirror, so the faces keep their winding
+        vertices[:, 1:] *= -1
+        name += '_flipped'
 
     # ModelNet40 is z-up: center the object over its origin, put its bottom at z = 0, and scale it
     low, high = vertices.min(axis=0), vertices.max(axis=0)

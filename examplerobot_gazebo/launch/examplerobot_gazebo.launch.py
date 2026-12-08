@@ -1,16 +1,25 @@
-"""Start Gazebo, spawn examplerobot, and start its ros2_control controllers.
+"""Start Gazebo, spawn the robot, and start its ros2_control controllers.
 
   ros2 launch examplerobot_gazebo examplerobot_gazebo.launch.py
-  ros2 launch examplerobot_gazebo examplerobot_gazebo.launch.py gz_args:=-s   # headless
+  ros2 launch examplerobot_gazebo examplerobot_gazebo.launch.py robot:=aubo_i10   # the AUBO i10 instead
+  ros2 launch examplerobot_gazebo examplerobot_gazebo.launch.py gz_args:=-s       # headless
 """
 import os
 
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
-from launch.actions import AppendEnvironmentVariable, DeclareLaunchArgument, IncludeLaunchDescription
+from launch.actions import AppendEnvironmentVariable, DeclareLaunchArgument, IncludeLaunchDescription, OpaqueFunction
 from launch.substitutions import Command, LaunchConfiguration
 from launch_ros.actions import Node
 from launch_ros.parameter_descriptions import ParameterValue
+
+
+# robot:=<name> -> (xacro in examplerobot_description/urdf, controllers yaml in config/).
+# Every robot has the same controllers (arm_controller, gripper_controller) and the same gripper.
+ROBOTS = {
+    'examplerobot': ('examplerobot.xacro', 'ros2_controllers.yaml'),
+    'aubo_i10': ('aubo_i10.xacro', 'ros2_controllers_aubo_i10.yaml'),
+}
 
 
 def generate_launch_description():
@@ -18,20 +27,18 @@ def generate_launch_description():
     gazebo_dir = get_package_share_directory('examplerobot_gazebo')
     ros_gz_sim_dir = get_package_share_directory('ros_gz_sim')
 
-    xacro_file = os.path.join(description_dir, 'urdf', 'examplerobot.xacro')
-    controllers_file = os.path.join(gazebo_dir, 'config', 'ros2_controllers.yaml')
-    robot_description = ParameterValue(
-        Command(['xacro ', xacro_file, ' controllers_file:=', controllers_file]), value_type=str)
-
     args = [
+        DeclareLaunchArgument('robot', default_value='examplerobot', choices=list(ROBOTS)),
         DeclareLaunchArgument('world', default_value=os.path.join(gazebo_dir, 'worlds', 'exampleworld.sdf')),
         DeclareLaunchArgument('gz_args', default_value='', description='extra gz sim args, e.g. -s for headless'),
-        # Default spawn pose: the middle of the table, arm pointing away from the PC
-        # (use z:=0.0 with world:=.../empty.sdf). The robot is fixed to the world at this pose.
-        DeclareLaunchArgument('x', default_value='0.75'),
+        # Default spawn pose: the middle of the table's back edge (the far edge in the default GUI
+        # view), 0.2 m in, with the robot's +x pointing at the table centre (use z:=0.0 with
+        # world:=.../empty.sdf). The robot is fixed to the world at this pose. MoveIt's planning
+        # scene (examplerobot_moveit_config/config/exampleworld.scene) assumes this pose.
+        DeclareLaunchArgument('x', default_value='1.55'),
         DeclareLaunchArgument('y', default_value='0.0'),
         DeclareLaunchArgument('z', default_value='1.767'),
-        DeclareLaunchArgument('yaw', default_value='1.5708'),
+        DeclareLaunchArgument('yaw', default_value='3.14159'),
     ]
 
     # Let Gazebo resolve package://examplerobot_description/meshes/... in the URDF
@@ -45,21 +52,30 @@ def generate_launch_description():
         }.items(),
     )
 
-    robot_state_publisher = Node(
-        package='robot_state_publisher',
-        executable='robot_state_publisher',
-        parameters=[{'robot_description': robot_description, 'use_sim_time': True}],
-    )
+    def robot_nodes(context):
+        robot = LaunchConfiguration('robot').perform(context)
+        xacro_name, controllers_name = ROBOTS[robot]
+        xacro_file = os.path.join(description_dir, 'urdf', xacro_name)
+        controllers_file = os.path.join(gazebo_dir, 'config', controllers_name)
+        robot_description = ParameterValue(
+            Command(['xacro ', xacro_file, ' controllers_file:=', controllers_file]), value_type=str)
 
-    spawn_robot = Node(
-        package='ros_gz_sim',
-        executable='create',
-        arguments=['-topic', 'robot_description', '-name', 'examplerobot',
-                   '-x', LaunchConfiguration('x'),
-                   '-y', LaunchConfiguration('y'),
-                   '-z', LaunchConfiguration('z'),
-                   '-Y', LaunchConfiguration('yaw')],
-    )
+        robot_state_publisher = Node(
+            package='robot_state_publisher',
+            executable='robot_state_publisher',
+            parameters=[{'robot_description': robot_description, 'use_sim_time': True}],
+        )
+
+        spawn_robot = Node(
+            package='ros_gz_sim',
+            executable='create',
+            arguments=['-topic', 'robot_description', '-name', robot,
+                       '-x', LaunchConfiguration('x'),
+                       '-y', LaunchConfiguration('y'),
+                       '-z', LaunchConfiguration('z'),
+                       '-Y', LaunchConfiguration('yaw')],
+        )
+        return [robot_state_publisher, spawn_robot]
 
     # Gazebo -> ROS: the clock (so ROS nodes run on sim time) and the wrist camera
     bridge = Node(
@@ -80,8 +96,7 @@ def generate_launch_description():
     return LaunchDescription(args + [
         mesh_path,
         gazebo,
-        robot_state_publisher,
-        spawn_robot,
+        OpaqueFunction(function=robot_nodes),
         bridge,
         controllers,
     ])

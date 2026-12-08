@@ -1,5 +1,5 @@
 <?xml version="1.0" ?>
-<!-- ros2_control: every revolute joint takes position commands, and Gazebo (gz_ros2_control)
+<!-- ros2_control: every arm and gripper joint takes position commands, and Gazebo (gz_ros2_control)
      plays the hardware. The controllers yaml is passed in by the launch file:
        xacro examplerobot.xacro controllers_file:=<path to ros2_controllers.yaml> -->
 <robot xmlns:xacro="http://www.ros.org/wiki/xacro">
@@ -14,24 +14,25 @@
     </joint>
   </xacro:macro>
 
-  <ros2_control name="examplerobot" type="system">
-    <hardware>
-      <plugin>gz_ros2_control/GazeboSimSystem</plugin>
-    </hardware>
-    <xacro:position_joint name="${link_00_name}__${link_01_name}" />
-    <xacro:position_joint name="${link_01_name}__${link_02_name}" />
-    <xacro:position_joint name="${link_02_name}__${link_03_name}" />
-    <xacro:position_joint name="${link_03_name}__${link_04_name}" />
-    <xacro:position_joint name="${link_04_name}__${link_05_name}" />
-    <xacro:position_joint name="${link_05_name}__${link_06_name}" />
-    <xacro:position_joint name="gripper_left_finger_joint" />
-    <xacro:position_joint name="gripper_right_finger_joint" />
-  </ros2_control>
+  <!-- <xacro:gz_ros2_control name="...">
+         <arm_joints> <xacro:position_joint name="..." /> ... </arm_joints>
+       </xacro:gz_ros2_control>
+       The gripper fingers are added here. -->
+  <xacro:macro name="gz_ros2_control" params="name **arm_joints">
+    <ros2_control name="${name}" type="system">
+      <hardware>
+        <plugin>gz_ros2_control/GazeboSimSystem</plugin>
+      </hardware>
+      <xacro:insert_block name="arm_joints" />
+      <xacro:position_joint name="gripper_left_finger_joint" />
+      <xacro:position_joint name="gripper_right_finger_joint" />
+    </ros2_control>
 
-  <gazebo>
-    <plugin filename="gz_ros2_control-system" name="gz_ros2_control::GazeboSimROS2ControlPlugin">
-      <parameters>$(arg controllers_file)</parameters>
-    </plugin>
-  </gazebo>
+    <gazebo>
+      <plugin filename="gz_ros2_control-system" name="gz_ros2_control::GazeboSimROS2ControlPlugin">
+        <parameters>$(arg controllers_file)</parameters>
+      </plugin>
+    </gazebo>
+  </xacro:macro>
 
 </robot>

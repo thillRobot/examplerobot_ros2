@@ -1,31 +1,27 @@
-"""Gazebo simulation + MoveIt (move_group) + RViz for examplerobot.
+"""Gazebo simulation + MoveIt (move_group) + RViz.
 
   ros2 launch examplerobot_moveit_config moveit_gazebo.launch.py
+  ros2 launch examplerobot_moveit_config moveit_gazebo.launch.py robot:=aubo_i10           # the AUBO i10
   ros2 launch examplerobot_moveit_config moveit_gazebo.launch.py gz_args:=-s rviz:=false   # headless
 """
 import os
+import sys
 
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
-from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription, RegisterEventHandler
+from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription, OpaqueFunction, RegisterEventHandler
 from launch.conditions import IfCondition
 from launch.event_handlers import OnProcessIO
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
-from moveit_configs_utils import MoveItConfigsBuilder
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from robots import ROBOTS, moveit_config as make_moveit_config  # noqa: E402
 
 
 def generate_launch_description():
-    # Reads the URDF/SRDF locations from .setup_assistant and the yaml files in config/
-    moveit_config = (
-        MoveItConfigsBuilder('examplerobot', package_name='examplerobot_moveit_config')
-        .planning_pipelines(pipelines=['ompl'])
-        .to_moveit_configs()
-    )
-    config_dir = os.path.join(get_package_share_directory('examplerobot_moveit_config'), 'config')
-    sim_time = {'use_sim_time': True}
-
     args = [
+        DeclareLaunchArgument('robot', default_value='examplerobot', choices=list(ROBOTS)),
         DeclareLaunchArgument('gz_args', default_value='', description='extra gz sim args, e.g. -s for headless'),
         DeclareLaunchArgument('rviz', default_value='true'),
     ]
@@ -33,8 +29,15 @@ def generate_launch_description():
     # Gazebo with the robot on the table and its controllers running
     gazebo = IncludeLaunchDescription(
         os.path.join(get_package_share_directory('examplerobot_gazebo'), 'launch', 'examplerobot_gazebo.launch.py'),
-        launch_arguments={'gz_args': LaunchConfiguration('gz_args')}.items(),
+        launch_arguments={'robot': LaunchConfiguration('robot'), 'gz_args': LaunchConfiguration('gz_args')}.items(),
     )
+    return LaunchDescription(args + [gazebo, OpaqueFunction(function=moveit_nodes)])
+
+
+def moveit_nodes(context):
+    moveit_config = make_moveit_config(LaunchConfiguration('robot').perform(context))
+    config_dir = os.path.join(get_package_share_directory('examplerobot_moveit_config'), 'config')
+    sim_time = {'use_sim_time': True}
 
     # MoveIt plans in the 'world' frame of the SRDF virtual joint, which is at the robot base
     world_tf = Node(
@@ -50,7 +53,7 @@ def generate_launch_description():
         parameters=[moveit_config.to_dict(), sim_time],
     )
 
-    # Put the table and PC from the Gazebo world into MoveIt's planning scene, so plans avoid them.
+    # Put the table (and the floor) from the Gazebo world into MoveIt's planning scene, so plans avoid them.
     # Started once move_group is ready (see below); it publishes once and exits.
     scene = Node(
         package='moveit_ros_planning',
@@ -81,4 +84,4 @@ def generate_launch_description():
         condition=IfCondition(LaunchConfiguration('rviz')),
     )
 
-    return LaunchDescription(args + [gazebo, world_tf, move_group, scene_when_ready, rviz])
+    return [world_tf, move_group, scene_when_ready, rviz]

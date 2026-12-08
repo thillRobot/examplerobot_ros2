@@ -1,8 +1,9 @@
-// Servo demo for examplerobot (MoveIt 2): stream velocity commands to moveit_servo's servo_node.
+// Servo demo (MoveIt 2): stream velocity commands to moveit_servo's servo_node.
 //   1. move to the SRDF pose "pose_00" with MoveGroupInterface
 //      (at all-zero joints the arm is stretched out, a singularity where servo stops)
 //   2. Cartesian twist: move the end effector down at 1 cm/s for 2 s
-//   3. joint jog: turn link_01__link_02 at 0.2 rad/s for 2 s
+//   3. joint jog: turn one joint (parameter jog_joint, e.g. link_01__link_02) at 0.2 rad/s for 2 s
+// The launch file sets the parameters arm_group and jog_joint for robot:=<name>.
 //
 // Start the simulation and MoveIt first:
 //   ros2 launch examplerobot_moveit_config moveit_gazebo.launch.py
@@ -31,8 +32,11 @@ int main(int argc, char** argv)
   executor.add_node(node);
   std::thread spinner([&executor]() { executor.spin(); });
 
+  const std::string arm_group = node->get_parameter_or<std::string>("arm_group", "examplerobot_arm");
+  const std::string jog_joint = node->get_parameter_or<std::string>("jog_joint", "link_01__link_02");
+
   // 1. Named start pose
-  moveit::planning_interface::MoveGroupInterface arm(node, "examplerobot_arm");
+  moveit::planning_interface::MoveGroupInterface arm(node, arm_group);
   arm.setNamedTarget("pose_00");
   if (arm.move() != moveit::core::MoveItErrorCode::SUCCESS)
   {
@@ -72,13 +76,13 @@ int main(int argc, char** argv)
   std::this_thread::sleep_for(2s);
 
   // 3. Joint jog
-  RCLCPP_INFO(logger, "Joint jog: link_01__link_02 at 0.2 rad/s");
+  RCLCPP_INFO(logger, "Joint jog: %s at 0.2 rad/s", jog_joint.c_str());
   set_command_type(ServoCommandType::Request::JOINT_JOG);
   for (int i = 0; i < 200 && rclcpp::ok(); ++i)
   {
     control_msgs::msg::JointJog msg;
     msg.header.stamp = node->now();
-    msg.joint_names.push_back("link_01__link_02");
+    msg.joint_names.push_back(jog_joint);
     msg.velocities.push_back(0.2);  // rad/s
     joint_pub->publish(msg);
     rate.sleep();

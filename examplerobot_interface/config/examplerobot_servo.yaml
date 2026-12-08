@@ -1,4 +1,5 @@
-# moveit_servo parameters for examplerobot (loaded under the 'moveit_servo' namespace of servo_node)
+# moveit_servo parameters (loaded under the 'moveit_servo' namespace of servo_node).
+# move_group_name is replaced by the launch file for robot:=<name>.
 move_group_name: examplerobot_arm
 command_in_type: speed_units           # commands are in m/s and rad/s
 scale:

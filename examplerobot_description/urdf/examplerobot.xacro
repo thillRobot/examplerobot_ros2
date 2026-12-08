@@ -168,6 +168,21 @@
            origin_rpy="0 0 0" origin_xyz="0.0 0.0 .250"
            parent="link_06" child="end_effector" />     
                     
+  <!-- Gripper and wrist camera on link_06 (gripper_camera.xacro) -->
+  <xacro:gripper_camera parent="${link_06_name}" xyz="0 0 0.14" />
+
+  <!-- ros2_control joints and the Gazebo plugin (ros2_control.xacro) -->
+  <xacro:gz_ros2_control name="examplerobot">
+    <arm_joints>
+      <xacro:position_joint name="${link_00_name}__${link_01_name}" />
+      <xacro:position_joint name="${link_01_name}__${link_02_name}" />
+      <xacro:position_joint name="${link_02_name}__${link_03_name}" />
+      <xacro:position_joint name="${link_03_name}__${link_04_name}" />
+      <xacro:position_joint name="${link_04_name}__${link_05_name}" />
+      <xacro:position_joint name="${link_05_name}__${link_06_name}" />
+    </arm_joints>
+  </xacro:gz_ros2_control>
+
   <!-- END - Robot description -->
   
 </robot>

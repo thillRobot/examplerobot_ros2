@@ -5,11 +5,13 @@ This is a collection of ROS packages for `examplerobot`, a 6DOF manipulator from
 
 The robot is a 6DOF articulated robot arm with a spherical wrist. On its last link there is a two-finger parallel gripper and a wrist camera (`examplerobot_description/urdf/gripper_camera.xacro`).
 
+The launch files can also run an [AUBO i10](https://github.com/AuboRobot/aubo_robot) (6DOF, about 1.35 m reach) with the same gripper and camera: add `robot:=aubo_i10` (see [Robots](#robots)).
+
 ## Denavit-Hartenberg (DH) Convention
 The frame assigments for each link follow the modified Denavit and Hartenberg convention, and the parameters can be seen in `examplerobot_description/config/dh_parameters.txt`. Classical (Spong) DH is preferred, but is not currently used because of URDF integration issue (please correct me if I am wrong).    
 
 ## Packages
-- `examplerobot_description`: physical description of the robot (geometry, mass, etc.) in URDF with xacro, plus its `ros2_control` joints
+- `examplerobot_description`: physical description of the robots (geometry, mass, etc.) in URDF with xacro, plus their `ros2_control` joints
 - `examplerobot_gazebo`: Gazebo (Harmonic) world, launch file and controller config
 - `examplerobot_moveit_config`: MoveIt 2 configuration (SRDF, kinematics, controllers, planning scene) and a launch file for Gazebo + MoveIt + RViz
 - `examplerobot_interface`: MoveIt 2 C++ examples (MoveGroupInterface and Servo)
@@ -40,7 +42,7 @@ source install/setup.bash
 ros2 launch examplerobot_gazebo examplerobot_gazebo.launch.py
 ```
 
-This starts Gazebo with the scene (a 2 x 2 m table and a PC on a platform), puts the robot on the table (fixed to it), and starts three controllers: `joint_state_broadcaster` (publishes `/joint_states`), `arm_controller` and `gripper_controller` (`joint_trajectory_controller`s). Options: `x:=`, `y:=`, `z:=`, `yaw:=` spawn pose, `world:=` world file, `gz_args:=-s` to run without the GUI.
+This starts Gazebo with the scene (a 2 x 2 m welding table on a platform, with a PC on its shelf), puts the robot at the middle of the table's back edge (the far edge in the default view, fixed to the table, facing its centre), and starts three controllers: `joint_state_broadcaster` (publishes `/joint_states`), `arm_controller` and `gripper_controller` (`joint_trajectory_controller`s). Options: `robot:=` (`examplerobot` or `aubo_i10`), `x:=`, `y:=`, `z:=`, `yaw:=` spawn pose, `world:=` world file, `gz_args:=-s` to run without the GUI.
 
 Move the arm by sending a trajectory:
 
@@ -65,7 +67,7 @@ ros2 action send_goal /gripper_controller/follow_joint_trajectory control_msgs/a
 The wrist camera publishes `/camera/image` and `/camera/camera_info`. Objects from [ModelNet40](https://modelnet.cs.princeton.edu/) can be dropped onto the table:
 
 ```
-ros2 run examplerobot_gazebo spawn_modelnet.py cup --x 0.75 --y -0.45
+ros2 run examplerobot_gazebo spawn_modelnet.py cup --x 1.10 --y 0.0
 ```
 
 <img src="examplerobot_gazebo/png_images/examplerobot_wrist_camera.png" alt="the gripper above a cup, and the wrist camera image" width="700"/>
@@ -80,7 +82,7 @@ Start the simulation with MoveIt and RViz (plan and execute with the MotionPlann
 ros2 launch examplerobot_moveit_config moveit_gazebo.launch.py
 ```
 
-The table and PC are added to MoveIt's planning scene (`examplerobot_moveit_config/config/exampleworld.scene`), so plans avoid them. That file matches the default spawn pose. The planning groups are `examplerobot_arm` (the 6 joints; it moves the `end_effector` frame between the fingertips) and `gripper`, with the named states `open` and `closed`.
+The table and floor are added to MoveIt's planning scene (`examplerobot_moveit_config/config/exampleworld.scene`), so plans avoid them. That file matches the default spawn pose. The planning groups are `examplerobot_arm` (the 6 joints; it moves the `end_effector` frame between the fingertips) and `gripper`, with the named states `open` and `closed`.
 
 With that running, in a second terminal run one of the C++ examples:
 
@@ -96,6 +98,17 @@ The OMPL demo in Gazebo: start, after the pose goal, after the constrained move 
 [![path constraints demo 01](https://img.youtube.com/vi/2-xvE710MgQ/0.jpg)](https://www.youtube.com/watch?v=2-xvE710MgQ)
 
 The path constraints demo running in ROS 1 (click to watch on Youtube).
+
+### Robots
+
+Every launch file takes `robot:=examplerobot` (default) or `robot:=aubo_i10`; use the same value for the simulation and the examples:
+
+```
+ros2 launch examplerobot_moveit_config moveit_gazebo.launch.py robot:=aubo_i10
+ros2 launch examplerobot_interface examplerobot_interface_ompl.launch.py robot:=aubo_i10
+```
+
+The AUBO i10 (`examplerobot_description/urdf/aubo_i10.xacro`) is ported from the ROS 1 `aubo_description` package of [AuboRobot/aubo_robot](https://github.com/AuboRobot/aubo_robot) (`Noetic` branch); its meshes are in `examplerobot_description/meshes/aubo_i10` (BSD license, see the README there). It has the same gripper, wrist camera, `end_effector` frame and controller names as examplerobot. Its joints are `shoulder_joint`, `upperArm_joint`, `foreArm_joint`, `wrist1_joint`, `wrist2_joint` and `wrist3_joint`, its controllers are in `examplerobot_gazebo/config/ros2_controllers_aubo_i10.yaml`, and its MoveIt planning group is `aubo_i10_arm` (`examplerobot_moveit_config/config/aubo_i10.srdf`). The robots and their files are listed in `examplerobot_moveit_config/launch/robots.py` (and in `ROBOTS` of the Gazebo launch file).
 
 ### Docker
 

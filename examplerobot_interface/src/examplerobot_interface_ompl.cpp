@@ -45,6 +45,7 @@
 
 #include <cmath>
 #include <thread>
+#include <vector>
 
 #include <moveit/move_group_interface/move_group_interface.hpp>
 #include <rclcpp/rclcpp.hpp>
@@ -79,7 +80,9 @@ int main(int argc, char** argv)
   executor.add_node(node);
   std::thread spinner([&executor]() { executor.spin(); });
 
-  MoveGroupInterface arm(node, "examplerobot_arm");
+  // The arm's planning group: set by the launch file for robot:=<name>
+  const std::string arm_group = node->get_parameter_or<std::string>("arm_group", "examplerobot_arm");
+  MoveGroupInterface arm(node, arm_group);
   MoveGroupInterface gripper(node, "gripper");
   RCLCPP_INFO(logger, "Planning frame: %s, end effector link: %s", arm.getPlanningFrame().c_str(),
               arm.getEndEffectorLink().c_str());
@@ -88,13 +91,17 @@ int main(int argc, char** argv)
   gripper.setNamedTarget("open");
   planAndExecute(gripper, logger, "Open gripper");
 
+  // Orientation (roll, pitch, yaw) in the base frame: parameter 'target_rpy'
+  const auto rpy = node->get_parameter_or<std::vector<double>>("target_rpy", {M_PI, -M_PI / 2, M_PI / 4});
   tf2::Quaternion orientation;
-  orientation.setRPY(M_PI, -M_PI / 2, M_PI / 4);
+  orientation.setRPY(rpy.at(0), rpy.at(1), rpy.at(2));
   geometry_msgs::msg::Pose target1;
   target1.orientation = tf2::toMsg(orientation);
-  target1.position.x = 0.2;
-  target1.position.y = 0.2;
-  target1.position.z = 0.85;
+  // Position in the base frame: parameter 'target' (set by the launch file for robot:=<name>)
+  const auto target = node->get_parameter_or<std::vector<double>>("target", {0.2, 0.2, 0.85});
+  target1.position.x = target.at(0);
+  target1.position.y = target.at(1);
+  target1.position.z = target.at(2);
   arm.setPoseTarget(target1);
   planAndExecute(arm, logger, "Plan 1 (pose goal)");
 

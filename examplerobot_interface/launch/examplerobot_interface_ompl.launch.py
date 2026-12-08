@@ -1,19 +1,31 @@
 """Run the MoveGroupInterface demo. Start the simulation and MoveIt first:
 
-  ros2 launch examplerobot_moveit_config moveit_gazebo.launch.py
-  ros2 launch examplerobot_interface examplerobot_interface_ompl.launch.py
+  ros2 launch examplerobot_moveit_config moveit_gazebo.launch.py [robot:=aubo_i10]
+  ros2 launch examplerobot_interface examplerobot_interface_ompl.launch.py [robot:=aubo_i10]   # the same robot
 """
+import os
+import sys
+
+from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
+from launch.actions import DeclareLaunchArgument, OpaqueFunction
+from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
-from moveit_configs_utils import MoveItConfigsBuilder
+
+sys.path.insert(0, os.path.join(get_package_share_directory('examplerobot_moveit_config'), 'launch'))
+from robots import ROBOTS, moveit_config as make_moveit_config  # noqa: E402
 
 
 def generate_launch_description():
-    moveit_config = (
-        MoveItConfigsBuilder('examplerobot', package_name='examplerobot_moveit_config')
-        .planning_pipelines(pipelines=['ompl'])
-        .to_moveit_configs()
-    )
+    return LaunchDescription([
+        DeclareLaunchArgument('robot', default_value='examplerobot', choices=list(ROBOTS)),
+        OpaqueFunction(function=nodes),
+    ])
+
+
+def nodes(context):
+    robot = LaunchConfiguration('robot').perform(context)
+    moveit_config = make_moveit_config(robot)
 
     demo = Node(
         package='examplerobot_interface',
@@ -23,7 +35,8 @@ def generate_launch_description():
             moveit_config.robot_description,
             moveit_config.robot_description_semantic,
             moveit_config.robot_description_kinematics,
-            {'use_sim_time': True},
+            {'use_sim_time': True, 'arm_group': ROBOTS[robot]['arm_group'], 'target': ROBOTS[robot]['demo_target'],
+             'target_rpy': ROBOTS[robot]['demo_rpy']},
         ],
     )
-    return LaunchDescription([demo])
+    return [demo]

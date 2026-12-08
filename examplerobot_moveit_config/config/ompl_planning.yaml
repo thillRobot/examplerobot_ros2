@@ -12,3 +12,6 @@ response_adapters:
 
 examplerobot_arm:
   enforce_joint_model_state_space: true
+
+aubo_i10_arm:
+  enforce_joint_model_state_space: true

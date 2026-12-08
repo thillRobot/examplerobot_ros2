@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- MoveIt semantic description of the AUBO i10 with the examplerobot gripper and wrist camera
+     (examplerobot_description/urdf/aubo_i10.xacro). Used with robot:=aubo_i10.
+     The arm-link collision pairs are from aubo_i10_moveit_config in AuboRobot/aubo_robot (Noetic). -->
+<robot name="aubo_i10">
+    <group name="aubo_i10_arm">
+        <joint name="virtual_joint"/>
+        <joint name="shoulder_joint"/>
+        <joint name="upperArm_joint"/>
+        <joint name="foreArm_joint"/>
+        <joint name="wrist1_joint"/>
+        <joint name="wrist2_joint"/>
+        <joint name="wrist3_joint"/>
+        <joint name="wrist3_Link__end_effector"/>
+    </group>
+    <group name="gripper">
+        <joint name="gripper_left_finger_joint"/>
+        <joint name="gripper_right_finger_joint"/>
+    </group>
+    <!-- Tool pointing straight down, end_effector 0.55 m in front of the base and 0.45 m above the table -->
+    <group_state name="pose_00" group="aubo_i10_arm">
+        <joint name="shoulder_joint" value="0.3747"/>
+        <joint name="upperArm_joint" value="0.2764"/>
+        <joint name="foreArm_joint" value="2.0682"/>
+        <joint name="wrist1_joint" value="0.221"/>
+        <joint name="wrist2_joint" value="1.5708"/>
+        <joint name="wrist3_joint" value="0.1658"/>
+    </group_state>
+    <group_state name="zero" group="aubo_i10_arm">
+        <joint name="shoulder_joint" value="0"/>
+        <joint name="upperArm_joint" value="0"/>
+        <joint name="foreArm_joint" value="0"/>
+        <joint name="wrist1_joint" value="0"/>
+        <joint name="wrist2_joint" value="0"/>
+        <joint name="wrist3_joint" value="0"/>
+    </group_state>
+    <group_state name="open" group="gripper">
+        <joint name="gripper_left_finger_joint" value="0.06"/>
+        <joint name="gripper_right_finger_joint" value="0.06"/>
+    </group_state>
+    <group_state name="closed" group="gripper">
+        <joint name="gripper_left_finger_joint" value="0"/>
+        <joint name="gripper_right_finger_joint" value="0"/>
+    </group_state>
+    <end_effector name="gripper" parent_link="end_effector" group="gripper" parent_group="aubo_i10_arm"/>
+    <virtual_joint name="virtual_joint" type="fixed" parent_frame="world" child_link="base_link"/>
+    <disable_collisions link1="base_link" link2="shoulder_Link" reason="Adjacent"/>
+    <disable_collisions link1="base_link" link2="upperArm_Link" reason="Never"/>
+    <disable_collisions link1="base_link" link2="wrist1_Link" reason="Never"/>
+    <disable_collisions link1="base_link" link2="wrist2_Link" reason="Never"/>
+    <disable_collisions link1="foreArm_Link" link2="upperArm_Link" reason="Adjacent"/>
+    <disable_collisions link1="foreArm_Link" link2="wrist1_Link" reason="Adjacent"/>
+    <disable_collisions link1="foreArm_Link" link2="wrist2_Link" reason="Never"/>
+    <disable_collisions link1="shoulder_Link" link2="upperArm_Link" reason="Adjacent"/>
+    <disable_collisions link1="shoulder_Link" link2="wrist1_Link" reason="Never"/>
+    <disable_collisions link1="shoulder_Link" link2="wrist2_Link" reason="Never"/>
+    <disable_collisions link1="shoulder_Link" link2="wrist3_Link" reason="Never"/>
+    <disable_collisions link1="wrist1_Link" link2="wrist2_Link" reason="Adjacent"/>
+    <disable_collisions link1="wrist1_Link" link2="wrist3_Link" reason="Never"/>
+    <disable_collisions link1="wrist2_Link" link2="wrist3_Link" reason="Adjacent"/>
+    <disable_collisions link1="wrist3_Link" link2="gripper_base" reason="Adjacent"/>
+    <disable_collisions link1="gripper_base" link2="gripper_left_finger" reason="Adjacent"/>
+    <disable_collisions link1="gripper_base" link2="gripper_right_finger" reason="Adjacent"/>
+    <disable_collisions link1="gripper_base" link2="camera_link" reason="Adjacent"/>
+    <disable_collisions link1="gripper_left_finger" link2="gripper_right_finger" reason="Adjacent"/>
+    <disable_collisions link1="wrist3_Link" link2="camera_link" reason="Never"/>
+    <disable_collisions link1="wrist3_Link" link2="gripper_left_finger" reason="Never"/>
+    <disable_collisions link1="wrist3_Link" link2="gripper_right_finger" reason="Never"/>
+</robot>

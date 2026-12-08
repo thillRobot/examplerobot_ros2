@@ -1,7 +1,8 @@
 <?xml version="1.0" ?>
-<!-- Tool on link_06: a two-finger parallel gripper and a wrist camera, built from simple boxes.
-     The tool axis is +z of link_06. The 'end_effector' frame (0.25 m out, between the fingertips)
-     is the point MoveIt moves. -->
+<!-- Tool for any arm: a two-finger parallel gripper and a wrist camera, built from simple boxes.
+     <xacro:gripper_camera parent="link_06" xyz="0 0 0.14" /> puts the palm at xyz in the parent
+     link; the tool axis is +z of the parent. The fingertips are 0.13 m past the palm's base; each
+     robot puts its 'end_effector' frame (the point MoveIt moves) 0.11 m past it, between them. -->
 <robot xmlns:xacro="http://www.ros.org/wiki/xacro">
 
   <material name="gripper_gray">
@@ -30,12 +31,14 @@
     </link>
   </xacro:macro>
 
-  <!-- Palm, on the tip of link_06 -->
+  <xacro:macro name="gripper_camera" params="parent xyz">
+
+  <!-- Palm, on the tip of the parent link -->
   <xacro:box_link name="gripper_base" size="0.06 0.16 0.04" xyz="0 0 0.02" mass="0.3" material="gripper_gray" />
-  <joint name="link_06__gripper_base" type="fixed">
-    <parent link="link_06" />
+  <joint name="${parent}__gripper_base" type="fixed">
+    <parent link="${parent}" />
     <child link="gripper_base" />
-    <origin xyz="0 0 0.14" />
+    <origin xyz="${xyz}" />
   </joint>
 
   <!-- Fingers: each slides 0 (closed) to 0.06 m (open) away from the middle.
@@ -82,5 +85,7 @@
       </camera>
     </sensor>
   </gazebo>
+
+  </xacro:macro>
 
 </robot>
