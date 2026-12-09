@@ -24,8 +24,8 @@ import numpy as np
 from PIL import Image
 
 INCH = 0.0254
-X_RANGE = (-0.25, 1.75)      # table top footprint [m]; the robot stands at its centre
-Y_RANGE = (-1.0, 1.0)
+X_RANGE = (0.0, 1.5)         # table top footprint [m], 1.5 x 1.5 m around (0.75, 0)
+Y_RANGE = (-0.75, 0.75)
 TOP_Z = 1.767                # top surface of the table [m]
 FLOOR_Z = 1.0                # the platform the legs stand on [m]
 TOP_THICKNESS = 0.041

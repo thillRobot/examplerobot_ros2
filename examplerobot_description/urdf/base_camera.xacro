@@ -1,0 +1,80 @@
+<?xml version="1.0" ?>
+<!-- A camera on top of the robot's first link (the cylinder that turns with the first joint), looking out over
+     the table. It turns with the first joint, so it looks wherever the arm faces.
+       <xacro:base_camera parent="shoulder_Link" x="-0.065" y="0" z="0.101" yaw="${pi}" pitch="0.5" />
+     mounts it at (x, y, z) in the parent link's frame (a point on the link's surface), on a short pedestal,
+     facing yaw rad about the link's z axis (toward the arm's reach), tilted pitch rad down.
+     If (x, y) is off the link's axis, a bracket reaches out to it from the axis.
+     Images: /base_camera/image. -->
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro">
+
+  <xacro:macro name="base_camera" params="parent x y z yaw pitch">
+  <xacro:property name="pedestal" value="0.03" />   <!-- from the mount point up to the camera's centre -->
+  <xacro:property name="reach" value="${sqrt(x * x + y * y)}" />  <!-- from the link's axis to the mount point -->
+
+  <!-- the mount: a pedestal (and a bracket from the axis, if needed), aligned with the parent link -->
+  <link name="base_camera_mount">
+    <visual>
+      <origin xyz="0 0 ${pedestal / 2}" />
+      <geometry><cylinder radius="0.012" length="${pedestal}" /></geometry>
+      <material name="gripper_gray" />
+    </visual>
+    <xacro:if value="${reach > 0}">
+      <visual>  <!-- a bar from the link's axis out to the mount point -->
+        <origin xyz="${-x / 2} ${-y / 2} -0.01" rpy="0 0 ${atan2(y, x)}" />
+        <geometry><box size="${reach} 0.03 0.02" /></geometry>
+        <material name="gripper_gray" />
+      </visual>
+    </xacro:if>
+  </link>
+  <joint name="${parent}__base_camera_mount" type="fixed">
+    <parent link="${parent}" />
+    <child link="base_camera_mount" />
+    <origin xyz="${x} ${y} ${z}" />
+  </joint>
+
+  <!-- the camera, on top of the pedestal; its x axis is its view direction -->
+  <link name="base_camera_link">
+    <inertial>
+      <mass value="0.1" />
+      <inertia ixx="0.0001" ixy="0" ixz="0" iyy="0.0001" iyz="0" izz="0.0001" />
+    </inertial>
+    <visual>
+      <geometry><box size="0.03 0.08 0.03" /></geometry>
+      <material name="finger_black" />
+    </visual>
+    <collision>
+      <geometry><box size="0.03 0.08 0.03" /></geometry>
+    </collision>
+  </link>
+  <joint name="base_camera_mount__base_camera_link" type="fixed">
+    <parent link="base_camera_mount" />
+    <child link="base_camera_link" />
+    <origin xyz="0 0 ${pedestal}" rpy="0 ${pitch} ${yaw}" />  <!-- turn to face yaw, then tilt pitch down -->
+  </joint>
+
+  <!-- ROS camera convention: z forward, x right, y down -->
+  <link name="base_camera_optical_frame" />
+  <joint name="base_camera_link__base_camera_optical_frame" type="fixed">
+    <parent link="base_camera_link" />
+    <child link="base_camera_optical_frame" />
+    <origin rpy="-1.5708 0 -1.5708" />
+  </joint>
+
+  <gazebo reference="base_camera_link">
+    <sensor name="base_camera" type="camera">
+      <topic>base_camera/image</topic>
+      <gz_frame_id>base_camera_optical_frame</gz_frame_id>
+      <update_rate>15</update_rate>
+      <always_on>true</always_on>
+      <camera>
+        <horizontal_fov>1.3</horizontal_fov>
+        <image><width>640</width><height>480</height></image>
+        <clip><near>0.02</near><far>20</far></clip>
+      </camera>
+    </sensor>
+  </gazebo>
+
+  </xacro:macro>
+
+</robot>

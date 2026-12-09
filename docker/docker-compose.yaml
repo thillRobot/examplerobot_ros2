@@ -30,14 +30,15 @@ services:
       - ${ROS_WS_PATH:?set ROS_WS_PATH to your workspace folder}/src:/home/dev/ws/src
       - claude-config:/home/dev/.claude          # keeps Claude Code login/settings between runs
       - /media/thill/d145fdc7-1bf8-4eb0-b875-43aa0de86748/datasets/ModelNet40:/home/dev/ws/ModelNet40
-    # Uncomment for NVIDIA GPU rendering (needs nvidia-container-toolkit on the host)
-    # deploy:
-    #   resources:
-    #     reservations:
-    #       devices:
-    #         - driver: nvidia
-    #           count: all
-    #           capabilities: [gpu]
+    # NVIDIA GPU for Gazebo rendering (needs the NVIDIA driver and nvidia-container-toolkit on the host;
+    # check in the container with: nvidia-smi). Without a GPU, remove this block: Gazebo then renders on the CPU.
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
 
   gazebo:
     extends: dev

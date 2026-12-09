@@ -35,7 +35,7 @@ def generate_launch_description():
         # view), 0.2 m in, with the robot's +x pointing at the table centre (use z:=0.0 with
         # world:=.../empty.sdf). The robot is fixed to the world at this pose. MoveIt's planning
         # scene (examplerobot_moveit_config/config/exampleworld.scene) assumes this pose.
-        DeclareLaunchArgument('x', default_value='1.55'),
+        DeclareLaunchArgument('x', default_value='1.30'),
         DeclareLaunchArgument('y', default_value='0.0'),
         DeclareLaunchArgument('z', default_value='1.767'),
         DeclareLaunchArgument('yaw', default_value='3.14159'),
@@ -44,10 +44,13 @@ def generate_launch_description():
     # Let Gazebo resolve package://examplerobot_description/meshes/... in the URDF
     mesh_path = AppendEnvironmentVariable('GZ_SIM_RESOURCE_PATH', os.path.dirname(description_dir))
 
+    # The GUI layout: Gazebo's default, plus the wrist and base camera views (config/gui.config)
+    gui_config = os.path.join(gazebo_dir, 'config', 'gui.config')
     gazebo = IncludeLaunchDescription(
         os.path.join(ros_gz_sim_dir, 'launch', 'gz_sim.launch.py'),
         launch_arguments={
-            'gz_args': ['-r ', LaunchConfiguration('gz_args'), ' ', LaunchConfiguration('world')],
+            'gz_args': ['-r --gui-config ', gui_config, ' ', LaunchConfiguration('gz_args'), ' ',
+                        LaunchConfiguration('world')],
             'on_exit_shutdown': 'true',
         }.items(),
     )
@@ -77,13 +80,15 @@ def generate_launch_description():
         )
         return [robot_state_publisher, spawn_robot]
 
-    # Gazebo -> ROS: the clock (so ROS nodes run on sim time) and the wrist camera
+    # Gazebo -> ROS: the clock (so ROS nodes run on sim time), the wrist camera and the base camera
     bridge = Node(
         package='ros_gz_bridge',
         executable='parameter_bridge',
         arguments=['/clock@rosgraph_msgs/msg/Clock[gz.msgs.Clock',
                    '/camera/image@sensor_msgs/msg/Image[gz.msgs.Image',
-                   '/camera/camera_info@sensor_msgs/msg/CameraInfo[gz.msgs.CameraInfo'],
+                   '/camera/camera_info@sensor_msgs/msg/CameraInfo[gz.msgs.CameraInfo',
+                   '/base_camera/image@sensor_msgs/msg/Image[gz.msgs.Image',
+                   '/base_camera/camera_info@sensor_msgs/msg/CameraInfo[gz.msgs.CameraInfo'],
     )
 
     # The controller_manager is started by gz_ros2_control once the robot is spawned

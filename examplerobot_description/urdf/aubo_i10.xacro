@@ -10,6 +10,7 @@
 
   <xacro:include filename="$(find examplerobot_description)/urdf/ros2_control.xacro" />
   <xacro:include filename="$(find examplerobot_description)/urdf/gripper_camera.xacro" />
+  <xacro:include filename="$(find examplerobot_description)/urdf/base_camera.xacro" />
 
   <link name="base_link">
     <inertial>
@@ -159,6 +160,9 @@
 
   <!-- Gripper and wrist camera on the tool flange (z = 0 of wrist3_Link) -->
   <xacro:gripper_camera parent="wrist3_Link" xyz="0 0 0" />
+  <!-- Camera on top of the shoulder (the first cylinder), at its front edge so the cylinder's top does not
+       fill its view, facing the arm's reach (-x), looking at the table (see base_camera.xacro) -->
+  <xacro:base_camera parent="shoulder_Link" x="-0.065" y="0" z="0.101" yaw="${pi}" pitch="0.5" />
 
   <!-- The tool point between the fingertips, 0.11 m past the palm (as on examplerobot) -->
   <link name="end_effector" />

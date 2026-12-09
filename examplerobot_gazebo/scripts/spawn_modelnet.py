@@ -8,7 +8,9 @@
 
 ModelNet40 meshes (.off) have no units or colors. Each object is scaled so its largest side is
 --size metres, saved as STL in ~/.cache/examplerobot_modelnet (the mesh for looks, its convex
-hull for collisions), and spawned a little above (x, y) on the table.
+hull for collisions), and spawned a little above (x, y) on the table. With --mesh-collision the
+mesh itself is used for collisions: slower, but parts like an airplane's fuselage can be grasped
+(the convex hull of an airplane is a solid wedge from the nose to the wing tips).
 The dataset is looked for in $MODELNET40_DIR, then $ROS_WS/ModelNet40.
 """
 import argparse
@@ -93,10 +95,12 @@ def main():
     parser.add_argument('--index', type=int, default=0, help='which file of the category (sorted, test split)')
     parser.add_argument('--size', type=float, default=0.15, help='largest side of the object [m]')
     parser.add_argument('--mass', type=float, default=0.3, help='[kg]')
-    parser.add_argument('--x', type=float, default=1.10, help='default: 0.45 m in front of the robot')
+    parser.add_argument('--x', type=float, default=0.85, help='default: 0.45 m in front of the robot')
     parser.add_argument('--y', type=float, default=0.0)
     parser.add_argument('--z', type=float, default=TABLE_TOP_Z + 0.03, help='height of the object bottom')
     parser.add_argument('--yaw', type=float, default=0.0)
+    parser.add_argument('--mesh-collision', action='store_true', help='collide with the mesh, not its convex hull')
+    parser.add_argument('--color', type=float, nargs=3, metavar=('R', 'G', 'B'), help='0..1 (default: picked from the name)')
     parser.add_argument('--flip', action='store_true', help='turn the object upside down (180 deg about x)')
     args = parser.parse_args()
 
@@ -117,8 +121,8 @@ def main():
     write_stl(mesh, vertices, triangles)
     write_stl(hull, vertices, ConvexHull(vertices, qhull_options='QJ').simplices)
 
-    color = COLORS[sum(map(ord, name)) % len(COLORS)]
-    sdf = model_sdf(name, mesh, hull, extents, args.mass, color)
+    color = args.color or COLORS[sum(map(ord, name)) % len(COLORS)]
+    sdf = model_sdf(name, mesh, mesh if args.mesh_collision else hull, extents, args.mass, color)
     print(f'{path}: {len(triangles)} triangles, {extents.round(3)} m')
     subprocess.run(['ros2', 'run', 'ros_gz_sim', 'create', '-string', sdf, '-name', name, '-allow_renaming', 'true',
                     '-x', str(args.x), '-y', str(args.y), '-z', str(args.z), '-Y', str(args.yaw)], check=True)
