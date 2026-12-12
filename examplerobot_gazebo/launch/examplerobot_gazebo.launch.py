@@ -2,6 +2,7 @@
 
   ros2 launch examplerobot_gazebo examplerobot_gazebo.launch.py
   ros2 launch examplerobot_gazebo examplerobot_gazebo.launch.py robot:=aubo_i10   # the AUBO i10 instead
+  ros2 launch examplerobot_gazebo examplerobot_gazebo.launch.py robot:=aubo_i10 tool:=torch   # with a welding torch
   ros2 launch examplerobot_gazebo examplerobot_gazebo.launch.py gz_args:=-s       # headless
 """
 import os
@@ -29,6 +30,8 @@ def generate_launch_description():
 
     args = [
         DeclareLaunchArgument('robot', default_value='examplerobot', choices=list(ROBOTS)),
+        DeclareLaunchArgument('tool', default_value='gripper', choices=['gripper', 'torch'],
+                              description='torch: a welding torch in place of the gripper (aubo_i10 only)'),
         DeclareLaunchArgument('world', default_value=os.path.join(gazebo_dir, 'worlds', 'exampleworld.sdf')),
         DeclareLaunchArgument('gz_args', default_value='', description='extra gz sim args, e.g. -s for headless'),
         # Default spawn pose: the middle of the table's back edge (the far edge in the default GUI
@@ -43,6 +46,8 @@ def generate_launch_description():
 
     # Let Gazebo resolve package://examplerobot_description/meshes/... in the URDF
     mesh_path = AppendEnvironmentVariable('GZ_SIM_RESOURCE_PATH', os.path.dirname(description_dir))
+    # ... and model://weld_part_NNN (the weld part library, models/; spawn them with spawn_weld_parts.py)
+    models_path = AppendEnvironmentVariable('GZ_SIM_RESOURCE_PATH', os.path.join(gazebo_dir, 'models'))
 
     # The GUI layout: Gazebo's default, plus the wrist and base camera views (config/gui.config)
     gui_config = os.path.join(gazebo_dir, 'config', 'gui.config')
@@ -60,8 +65,11 @@ def generate_launch_description():
         xacro_name, controllers_name = ROBOTS[robot]
         xacro_file = os.path.join(description_dir, 'urdf', xacro_name)
         controllers_file = os.path.join(gazebo_dir, 'config', controllers_name)
+        tool = LaunchConfiguration('tool').perform(context)
+        if tool == 'torch' and robot != 'aubo_i10':
+            raise RuntimeError('tool:=torch is only on robot:=aubo_i10')
         robot_description = ParameterValue(
-            Command(['xacro ', xacro_file, ' controllers_file:=', controllers_file]), value_type=str)
+            Command(['xacro ', xacro_file, ' controllers_file:=', controllers_file, ' tool:=', tool]), value_type=str)
 
         robot_state_publisher = Node(
             package='robot_state_publisher',
@@ -78,7 +86,13 @@ def generate_launch_description():
                        '-z', LaunchConfiguration('z'),
                        '-Y', LaunchConfiguration('yaw')],
         )
-        return [robot_state_publisher, spawn_robot]
+        # The controller_manager is started by gz_ros2_control once the robot is spawned
+        controllers = Node(
+            package='controller_manager',
+            executable='spawner',
+            arguments=['joint_state_broadcaster', 'arm_controller'] + (['gripper_controller'] if tool == 'gripper' else []),
+        )
+        return [robot_state_publisher, spawn_robot, controllers]
 
     # Gazebo -> ROS: the clock (so ROS nodes run on sim time), the wrist camera and the base camera
     bridge = Node(
@@ -91,17 +105,10 @@ def generate_launch_description():
                    '/base_camera/camera_info@sensor_msgs/msg/CameraInfo[gz.msgs.CameraInfo'],
     )
 
-    # The controller_manager is started by gz_ros2_control once the robot is spawned
-    controllers = Node(
-        package='controller_manager',
-        executable='spawner',
-        arguments=['joint_state_broadcaster', 'arm_controller', 'gripper_controller'],
-    )
-
     return LaunchDescription(args + [
         mesh_path,
+        models_path,
         gazebo,
         OpaqueFunction(function=robot_nodes),
         bridge,
-        controllers,
     ])

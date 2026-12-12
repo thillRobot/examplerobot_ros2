@@ -4,12 +4,14 @@
      (see meshes/aubo_i10/README.md). The meshes carry the AUBO colours (orange body, black caps,
      grey base and flange), so the links have no URDF material. Changes: mesh paths, joint effort/velocity limits (0 in the
      original), the gripper and camera on wrist3_Link, an end_effector frame, ros2_control, and the
-     Gazebo joint that fixes base_link to the world.
-       xacro aubo_i10.xacro controllers_file:=<path to ros2_controllers_aubo_i10.yaml> -->
+     Gazebo joint that fixes base_link to the world. tool:=torch puts the welding torch on the flange
+     (welding_torch.xacro) in place of the gripper.
+       xacro aubo_i10.xacro controllers_file:=<path to ros2_controllers_aubo_i10.yaml> [tool:=torch] -->
 <robot name="aubo_i10" xmlns:xacro="http://www.ros.org/wiki/xacro">
 
   <xacro:include filename="$(find examplerobot_description)/urdf/ros2_control.xacro" />
   <xacro:include filename="$(find examplerobot_description)/urdf/gripper_camera.xacro" />
+  <xacro:include filename="$(find examplerobot_description)/urdf/welding_torch.xacro" />
   <xacro:include filename="$(find examplerobot_description)/urdf/base_camera.xacro" />
 
   <link name="base_link">
@@ -158,19 +160,25 @@
     <limit lower="-3.04" upper="3.04" effort="150" velocity="2.6" />
   </joint>
 
-  <!-- Gripper and wrist camera on the tool flange (z = 0 of wrist3_Link) -->
-  <xacro:gripper_camera parent="wrist3_Link" xyz="0 0 0" />
+  <!-- On the tool flange (z = 0 of wrist3_Link): the gripper and wrist camera, or the welding torch
+       (which brings its own camera and end_effector, at the tip of the wire) -->
+  <xacro:if value="${'$(arg tool)' == 'torch'}">
+    <xacro:welding_torch parent="wrist3_Link" xyz="0 0 0" />
+  </xacro:if>
+  <xacro:unless value="${'$(arg tool)' == 'torch'}">
+    <xacro:gripper_camera parent="wrist3_Link" xyz="0 0 0" />
+
+    <!-- The tool point between the fingertips, 0.11 m past the palm (as on examplerobot) -->
+    <link name="end_effector" />
+    <joint name="wrist3_Link__end_effector" type="fixed">
+      <parent link="wrist3_Link" />
+      <child link="end_effector" />
+      <origin xyz="0 0 0.11" />
+    </joint>
+  </xacro:unless>
   <!-- Camera on top of the shoulder (the first cylinder), at its front edge so the cylinder's top does not
        fill its view, facing the arm's reach (-x), looking at the table (see base_camera.xacro) -->
   <xacro:base_camera parent="shoulder_Link" x="-0.065" y="0" z="0.101" yaw="${pi}" pitch="0.5" />
-
-  <!-- The tool point between the fingertips, 0.11 m past the palm (as on examplerobot) -->
-  <link name="end_effector" />
-  <joint name="wrist3_Link__end_effector" type="fixed">
-    <parent link="wrist3_Link" />
-    <child link="end_effector" />
-    <origin xyz="0 0 0.11" />
-  </joint>
 
   <!-- In Gazebo, bolt base_link to the world where the robot is spawned (see examplerobot.xacro) -->
   <gazebo>

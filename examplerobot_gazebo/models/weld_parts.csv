@@ -1,0 +1,101 @@
+name,type,finish,metal,roughness,metalness,x_m,y_m,z_m,mass_kg
+weld_part_000,3 plates,hot-rolled steel,steel,0.78,0.47,0.178,0.171,0.251,5.703
+weld_part_001,1 plate,polished aluminum,aluminum,0.16,0.68,0.254,0.229,0.013,1.991
+weld_part_002,2 plates,stainless steel,steel,0.20,0.68,0.343,0.254,0.127,10.275
+weld_part_003,pipe on a plate,cold-rolled steel,steel,0.43,0.61,0.292,0.229,0.143,8.739
+weld_part_004,1 plate,cold-rolled steel,steel,0.31,0.50,0.254,0.305,0.006,3.859
+weld_part_005,pipe on a plate,stainless steel,steel,0.27,0.77,0.368,0.241,0.133,6.083
+weld_part_006,2 plates,hot-rolled steel,steel,0.66,0.36,0.348,0.203,0.137,7.525
+weld_part_007,1 plate,brushed aluminum,aluminum,0.34,0.69,0.318,0.203,0.016,2.765
+weld_part_008,3 plates,cold-rolled steel,steel,0.46,0.51,0.330,0.213,0.073,6.224
+weld_part_009,2 plates,brushed aluminum,aluminum,0.22,0.70,0.397,0.191,0.248,4.487
+weld_part_010,2 plates,stainless steel,steel,0.28,0.74,0.351,0.292,0.135,5.859
+weld_part_011,3 plates,hot-rolled steel,steel,0.67,0.43,0.292,0.160,0.089,7.086
+weld_part_012,3 plates,stainless steel,steel,0.21,0.75,0.381,0.171,0.137,6.880
+weld_part_013,pipe on a plate,stainless steel,steel,0.32,0.72,0.356,0.114,0.172,2.930
+weld_part_014,pipe on a plate,hot-rolled steel,steel,0.67,0.40,0.381,0.241,0.070,6.893
+weld_part_015,2 plates,mill-finish aluminum,aluminum,0.50,0.62,0.343,0.127,0.083,0.954
+weld_part_016,3 plates,bead-blasted aluminum,aluminum,0.75,0.46,0.292,0.152,0.224,2.268
+weld_part_017,2 plates,mill-finish aluminum,aluminum,0.38,0.60,0.407,0.076,0.249,2.893
+weld_part_018,2 plates,hot-rolled steel,steel,0.64,0.41,0.360,0.241,0.211,7.495
+weld_part_019,pipe on a plate,brushed aluminum,aluminum,0.20,0.57,0.229,0.305,0.198,1.809
+weld_part_020,3 plates,ground steel,steel,0.21,0.70,0.356,0.122,0.073,3.972
+weld_part_021,2 plates,cold-rolled steel,steel,0.30,0.47,0.328,0.216,0.146,5.925
+weld_part_022,3 plates,ground steel,steel,0.32,0.56,0.178,0.181,0.149,6.401
+weld_part_023,3 plates,cold-rolled steel,steel,0.47,0.53,0.216,0.313,0.229,11.849
+weld_part_024,3 plates,hot-rolled steel,steel,0.62,0.43,0.305,0.288,0.254,16.870
+weld_part_025,pipe on a plate,hot-rolled steel,steel,0.63,0.30,0.279,0.076,0.201,2.918
+weld_part_026,3 plates,ground steel,steel,0.21,0.58,0.305,0.144,0.267,14.146
+weld_part_027,3 plates,polished aluminum,aluminum,0.13,0.82,0.368,0.208,0.168,4.156
+weld_part_028,pipe on a plate,ground steel,steel,0.34,0.68,0.279,0.203,0.193,8.111
+weld_part_029,2 plates,brushed aluminum,aluminum,0.25,0.56,0.340,0.089,0.105,1.234
+weld_part_030,2 plates,ground steel,steel,0.32,0.60,0.381,0.089,0.057,1.978
+weld_part_031,2 plates,ground steel,steel,0.29,0.59,0.184,0.267,0.143,7.035
+weld_part_032,3 plates,mill-finish aluminum,aluminum,0.51,0.56,0.406,0.136,0.162,2.646
+weld_part_033,2 plates,mill-finish aluminum,aluminum,0.51,0.68,0.348,0.216,0.210,1.883
+weld_part_034,3 plates,brushed aluminum,aluminum,0.30,0.59,0.178,0.193,0.086,1.230
+weld_part_035,3 plates,hot-rolled steel,steel,0.67,0.49,0.229,0.207,0.079,5.660
+weld_part_036,2 plates,stainless steel,steel,0.20,0.62,0.342,0.076,0.260,7.960
+weld_part_037,3 plates,mill-finish aluminum,aluminum,0.44,0.55,0.254,0.235,0.178,3.927
+weld_part_038,2 plates,ground steel,steel,0.23,0.61,0.352,0.076,0.270,11.698
+weld_part_039,2 plates,brushed aluminum,aluminum,0.21,0.59,0.430,0.165,0.086,2.447
+weld_part_040,3 plates,brushed aluminum,aluminum,0.26,0.69,0.343,0.205,0.219,4.813
+weld_part_041,3 plates,polished aluminum,aluminum,0.12,0.74,0.216,0.202,0.165,2.372
+weld_part_042,3 plates,cold-rolled steel,steel,0.38,0.48,0.203,0.091,0.187,5.626
+weld_part_043,2 plates,brushed aluminum,aluminum,0.33,0.59,0.343,0.203,0.173,2.931
+weld_part_044,1 plate,ground steel,steel,0.28,0.74,0.254,0.102,0.006,1.286
+weld_part_045,3 plates,hot-rolled steel,steel,0.74,0.49,0.318,0.132,0.173,4.991
+weld_part_046,2 plates,ground steel,steel,0.32,0.73,0.381,0.216,0.216,10.516
+weld_part_047,2 plates,ground steel,steel,0.24,0.55,0.411,0.292,0.198,9.537
+weld_part_048,1 plate,ground steel,steel,0.25,0.73,0.356,0.216,0.006,3.827
+weld_part_049,3 plates,bead-blasted aluminum,aluminum,0.74,0.43,0.279,0.214,0.222,2.749
+weld_part_050,2 plates,ground steel,steel,0.31,0.62,0.356,0.089,0.089,3.264
+weld_part_051,2 plates,polished aluminum,aluminum,0.17,0.80,0.305,0.165,0.235,1.858
+weld_part_052,3 plates,cold-rolled steel,steel,0.41,0.54,0.318,0.128,0.162,6.358
+weld_part_053,2 plates,mill-finish aluminum,aluminum,0.38,0.57,0.335,0.191,0.105,2.265
+weld_part_054,pipe on a plate,polished aluminum,aluminum,0.17,0.79,0.292,0.152,0.157,2.096
+weld_part_055,pipe on a plate,bead-blasted aluminum,aluminum,0.78,0.50,0.203,0.241,0.148,2.507
+weld_part_056,2 plates,ground steel,steel,0.23,0.56,0.328,0.178,0.224,7.992
+weld_part_057,2 plates,ground steel,steel,0.28,0.65,0.217,0.089,0.057,1.680
+weld_part_058,pipe on a plate,mill-finish aluminum,aluminum,0.40,0.65,0.178,0.089,0.162,0.749
+weld_part_059,pipe on a plate,cold-rolled steel,steel,0.43,0.65,0.178,0.254,0.092,4.650
+weld_part_060,pipe on a plate,bead-blasted aluminum,aluminum,0.70,0.39,0.356,0.216,0.114,3.886
+weld_part_061,pipe on a plate,ground steel,steel,0.21,0.70,0.368,0.152,0.082,7.509
+weld_part_062,2 plates,hot-rolled steel,steel,0.67,0.41,0.241,0.305,0.095,4.623
+weld_part_063,1 plate,mill-finish aluminum,aluminum,0.37,0.60,0.267,0.279,0.010,1.916
+weld_part_064,3 plates,polished aluminum,aluminum,0.10,0.71,0.267,0.184,0.146,2.388
+weld_part_065,3 plates,bead-blasted aluminum,aluminum,0.76,0.39,0.305,0.290,0.067,3.139
+weld_part_066,1 plate,bead-blasted aluminum,aluminum,0.66,0.47,0.254,0.241,0.010,1.576
+weld_part_067,3 plates,hot-rolled steel,steel,0.65,0.32,0.305,0.125,0.206,8.821
+weld_part_068,2 plates,brushed aluminum,aluminum,0.29,0.71,0.381,0.127,0.224,2.682
+weld_part_069,1 plate,polished aluminum,aluminum,0.12,0.71,0.368,0.114,0.016,1.804
+weld_part_070,2 plates,mill-finish aluminum,aluminum,0.48,0.59,0.330,0.152,0.086,1.883
+weld_part_071,1 plate,polished aluminum,aluminum,0.15,0.84,0.229,0.267,0.016,2.613
+weld_part_072,2 plates,brushed aluminum,aluminum,0.22,0.72,0.259,0.241,0.110,2.254
+weld_part_073,2 plates,mill-finish aluminum,aluminum,0.49,0.51,0.292,0.140,0.248,2.933
+weld_part_074,pipe on a plate,ground steel,steel,0.25,0.70,0.165,0.143,0.208,2.607
+weld_part_075,pipe on a plate,bead-blasted aluminum,aluminum,0.69,0.49,0.279,0.140,0.098,1.693
+weld_part_076,pipe on a plate,hot-rolled steel,steel,0.75,0.44,0.356,0.127,0.067,4.582
+weld_part_077,2 plates,cold-rolled steel,steel,0.32,0.56,0.199,0.267,0.200,5.355
+weld_part_078,2 plates,polished aluminum,aluminum,0.14,0.81,0.289,0.102,0.171,1.820
+weld_part_079,3 plates,ground steel,steel,0.34,0.56,0.292,0.296,0.095,6.708
+weld_part_080,pipe on a plate,polished aluminum,aluminum,0.13,0.83,0.216,0.125,0.116,1.373
+weld_part_081,2 plates,hot-rolled steel,steel,0.78,0.48,0.267,0.102,0.186,4.221
+weld_part_082,pipe on a plate,polished aluminum,aluminum,0.17,0.71,0.381,0.203,0.111,2.693
+weld_part_083,pipe on a plate,polished aluminum,aluminum,0.12,0.69,0.203,0.114,0.156,1.025
+weld_part_084,3 plates,bead-blasted aluminum,aluminum,0.61,0.52,0.216,0.165,0.216,1.867
+weld_part_085,3 plates,ground steel,steel,0.21,0.74,0.406,0.278,0.178,16.750
+weld_part_086,1 plate,brushed aluminum,aluminum,0.20,0.64,0.356,0.076,0.006,0.465
+weld_part_087,2 plates,stainless steel,steel,0.27,0.64,0.305,0.102,0.191,5.057
+weld_part_088,3 plates,hot-rolled steel,steel,0.75,0.45,0.381,0.150,0.089,5.549
+weld_part_089,3 plates,mill-finish aluminum,aluminum,0.41,0.51,0.330,0.301,0.232,7.116
+weld_part_090,3 plates,brushed aluminum,aluminum,0.33,0.62,0.152,0.111,0.160,0.780
+weld_part_091,2 plates,ground steel,steel,0.26,0.55,0.367,0.279,0.206,9.809
+weld_part_092,3 plates,ground steel,steel,0.27,0.69,0.292,0.303,0.059,5.104
+weld_part_093,3 plates,polished aluminum,aluminum,0.11,0.77,0.216,0.299,0.064,2.348
+weld_part_094,2 plates,brushed aluminum,aluminum,0.29,0.66,0.386,0.292,0.124,3.824
+weld_part_095,2 plates,bead-blasted aluminum,aluminum,0.79,0.43,0.293,0.102,0.191,3.199
+weld_part_096,3 plates,ground steel,steel,0.26,0.58,0.394,0.328,0.187,18.329
+weld_part_097,pipe on a plate,ground steel,steel,0.28,0.73,0.381,0.229,0.074,9.268
+weld_part_098,3 plates,bead-blasted aluminum,aluminum,0.69,0.45,0.394,0.287,0.084,2.628
+weld_part_099,3 plates,ground steel,steel,0.26,0.58,0.267,0.255,0.237,11.131

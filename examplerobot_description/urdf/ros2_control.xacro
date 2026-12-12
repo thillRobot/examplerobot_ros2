@@ -1,10 +1,12 @@
 <?xml version="1.0" ?>
 <!-- ros2_control: every arm and gripper joint takes position commands, and Gazebo (gz_ros2_control)
      plays the hardware. The controllers yaml is passed in by the launch file:
-       xacro examplerobot.xacro controllers_file:=<path to ros2_controllers.yaml> -->
+       xacro examplerobot.xacro controllers_file:=<path to ros2_controllers.yaml>
+     tool:=torch (a welding torch instead of the gripper) leaves the finger joints out. -->
 <robot xmlns:xacro="http://www.ros.org/wiki/xacro">
 
   <xacro:arg name="controllers_file" default="" />
+  <xacro:arg name="tool" default="gripper" />
 
   <xacro:macro name="position_joint" params="name">
     <joint name="${name}">
@@ -17,15 +19,17 @@
   <!-- <xacro:gz_ros2_control name="...">
          <arm_joints> <xacro:position_joint name="..." /> ... </arm_joints>
        </xacro:gz_ros2_control>
-       The gripper fingers are added here. -->
+       The gripper fingers are added here (unless tool:=torch). -->
   <xacro:macro name="gz_ros2_control" params="name **arm_joints">
     <ros2_control name="${name}" type="system">
       <hardware>
         <plugin>gz_ros2_control/GazeboSimSystem</plugin>
       </hardware>
       <xacro:insert_block name="arm_joints" />
-      <xacro:position_joint name="gripper_left_finger_joint" />
-      <xacro:position_joint name="gripper_right_finger_joint" />
+      <xacro:unless value="${'$(arg tool)' == 'torch'}">
+        <xacro:position_joint name="gripper_left_finger_joint" />
+        <xacro:position_joint name="gripper_right_finger_joint" />
+      </xacro:unless>
     </ros2_control>
 
     <gazebo>

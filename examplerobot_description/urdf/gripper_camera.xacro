@@ -31,6 +31,39 @@
     </link>
   </xacro:macro>
 
+  <!-- A camera (wrist_camera, topic camera/image) on any link: camera_link at xyz/rpy in the parent,
+       looking along its x axis, and camera_optical_frame (the ROS convention: z forward, x right, y down) -->
+  <xacro:macro name="wrist_camera" params="parent xyz rpy">
+  <xacro:box_link name="camera_link" size="0.02 0.05 0.03" xyz="0 0 0" mass="0.05" material="finger_black" />
+  <joint name="${parent}__camera_link" type="fixed">
+    <parent link="${parent}" />
+    <child link="camera_link" />
+    <origin xyz="${xyz}" rpy="${rpy}" />
+  </joint>
+
+  <link name="camera_optical_frame" />
+  <joint name="camera_link__camera_optical_frame" type="fixed">
+    <parent link="camera_link" />
+    <child link="camera_optical_frame" />
+    <origin rpy="-1.5708 0 -1.5708" />
+  </joint>
+
+  <gazebo reference="camera_link">
+    <sensor name="wrist_camera" type="camera">
+      <topic>camera/image</topic>
+      <gz_frame_id>camera_optical_frame</gz_frame_id>
+      <update_rate>15</update_rate>
+      <always_on>true</always_on>
+      <camera>
+        <horizontal_fov>1.2</horizontal_fov>
+        <image><width>640</width><height>480</height></image>
+        <clip><near>0.02</near><far>10</far></clip>
+      </camera>
+    </sensor>
+  </gazebo>
+
+  </xacro:macro>
+
   <xacro:macro name="gripper_camera" params="parent xyz">
 
   <!-- Palm, on the tip of the parent link -->
@@ -56,35 +89,8 @@
   <xacro:finger side="left" direction="1" />
   <xacro:finger side="right" direction="-1" />
 
-  <!-- Wrist camera on the side of the palm, looking along the tool axis -->
-  <xacro:box_link name="camera_link" size="0.02 0.05 0.03" xyz="0 0 0" mass="0.05" material="finger_black" />
-  <joint name="gripper_base__camera_link" type="fixed">
-    <parent link="gripper_base" />
-    <child link="camera_link" />
-    <origin xyz="0.045 0 0.02" rpy="0 -1.5708 0" />  <!-- camera x axis (its view direction) = tool z axis -->
-  </joint>
-
-  <!-- ROS camera convention: z forward, x right, y down -->
-  <link name="camera_optical_frame" />
-  <joint name="camera_link__camera_optical_frame" type="fixed">
-    <parent link="camera_link" />
-    <child link="camera_optical_frame" />
-    <origin rpy="-1.5708 0 -1.5708" />
-  </joint>
-
-  <gazebo reference="camera_link">
-    <sensor name="wrist_camera" type="camera">
-      <topic>camera/image</topic>
-      <gz_frame_id>camera_optical_frame</gz_frame_id>
-      <update_rate>15</update_rate>
-      <always_on>true</always_on>
-      <camera>
-        <horizontal_fov>1.2</horizontal_fov>
-        <image><width>640</width><height>480</height></image>
-        <clip><near>0.02</near><far>10</far></clip>
-      </camera>
-    </sensor>
-  </gazebo>
+  <!-- Wrist camera on the side of the palm, looking along the tool axis (camera x axis = tool z axis) -->
+  <xacro:wrist_camera parent="gripper_base" xyz="0.045 0 0.02" rpy="0 -1.5708 0" />
 
   </xacro:macro>
 

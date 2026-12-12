@@ -14,7 +14,7 @@ The frame assigments for each link follow the modified Denavit and Hartenberg co
 - `examplerobot_description`: physical description of the robots (geometry, mass, etc.) in URDF with xacro, plus their `ros2_control` joints
 - `examplerobot_gazebo`: Gazebo (Harmonic) world, launch file and controller config
 - `examplerobot_moveit_config`: MoveIt 2 configuration (SRDF, kinematics, controllers, planning scene) and a launch file for Gazebo + MoveIt + RViz
-- `examplerobot_interface`: MoveIt 2 C++ examples (MoveGroupInterface and Servo), and a visual servoing demo with the wrist and base cameras (Python)
+- `examplerobot_interface`: MoveIt 2 C++ examples (MoveGroupInterface and Servo), and a visual servoing demo with the wrist and base cameras (Python, and the same node in C++)
 
 ## Environment
 
@@ -42,7 +42,7 @@ source install/setup.bash
 ros2 launch examplerobot_gazebo examplerobot_gazebo.launch.py
 ```
 
-This starts Gazebo with the scene (a 1.5 x 1.5 m welding table on a platform, with a PC on its shelf), puts the robot at the middle of the table's back edge (the far edge in the default view, fixed to the table, facing its centre), and starts three controllers: `joint_state_broadcaster` (publishes `/joint_states`), `arm_controller` and `gripper_controller` (`joint_trajectory_controller`s). Options: `robot:=` (`examplerobot` or `aubo_i10`), `x:=`, `y:=`, `z:=`, `yaw:=` spawn pose, `world:=` world file, `gz_args:=-s` to run without the GUI.
+This starts Gazebo with the scene (a 48 x 48 in welding table on a platform, with a PC on its shelf), puts the robot at the middle of the table's back edge (the far edge in the default view, fixed to the table, facing its centre), and starts three controllers: `joint_state_broadcaster` (publishes `/joint_states`), `arm_controller` and `gripper_controller` (`joint_trajectory_controller`s). Options: `robot:=` (`examplerobot` or `aubo_i10`), `tool:=torch` (a welding torch in place of the gripper, AUBO i10 only, see [Welding torch](#welding-torch)), `x:=`, `y:=`, `z:=`, `yaw:=` spawn pose, `world:=` world file, `gz_args:=-s` to run without the GUI.
 
 Move the arm by sending a trajectory:
 
@@ -69,6 +69,14 @@ The wrist camera publishes `/camera/image` and `/camera/camera_info`, the base c
 ```
 ros2 run examplerobot_gazebo spawn_modelnet.py cup --x 1.10 --y 0.0
 ```
+
+or welded steel and aluminum parts from a library of 100, made with the [VoteNet/FeatureNet](https://github.com/thillRobot/votenet/tree/devel) part generator:
+
+```
+ros2 run examplerobot_gazebo spawn_weld_parts.py --random 5
+```
+
+<img src="examplerobot_gazebo/png_images/weld_parts.png" alt="weld parts on the fixture table" width="700"/>
 
 <img src="examplerobot_gazebo/png_images/examplerobot_wrist_camera.png" alt="the gripper above a cup, and the wrist camera image" width="700"/>
 
@@ -115,6 +123,8 @@ ros2 run examplerobot_gazebo spawn_modelnet.py bowl --color 0.8 0.05 0.05 --x 0.
 ros2 launch examplerobot_interface visual_servo.launch.py robot:=aubo_i10
 ```
 
+The demo is written twice, as the same ROS node with the same topics, parameters and log: in Python (`scripts/visual_servo.py`, the default) and in C++ (`src/visual_servo.cpp`, with Eigen). Run the C++ one with `language:=cpp`.
+
 To see what each camera sees and what the demo detects (the bowl tinted green, a white cross on its centre):
 
 ```
@@ -136,7 +146,7 @@ The base camera on the AUBO i10: at the front edge of the shoulder's top, facing
 
 #### How it works
 
-The code is `examplerobot_interface/scripts/visual_servo.py` (the loop) and `kinematics.py` (forward kinematics and the Jacobian). After moving the arm to a start pose, it runs these steps on every camera frame (both cameras run at 15 Hz):
+The code is `examplerobot_interface/scripts/visual_servo.py` (the loop) and `kinematics.py` (forward kinematics and the Jacobian), or in C++ `src/visual_servo.cpp` and `src/kinematics.hpp`, function for function the same, with each formula written out in its comments. After moving the arm to a start pose, it runs these steps on every camera frame (both cameras run at 15 Hz):
 
 ```
  camera image ──► 1. find the bowl ──► pixel (u, v)
@@ -239,6 +249,21 @@ Every launch file takes `robot:=examplerobot` (default) or `robot:=aubo_i10`; us
 ros2 launch examplerobot_moveit_config moveit_gazebo.launch.py robot:=aubo_i10
 ros2 launch examplerobot_interface examplerobot_interface_ompl.launch.py robot:=aubo_i10
 ```
+
+#### Welding torch
+
+The AUBO i10 can carry a robot welding torch in place of the gripper, modelled on `examplerobot_gazebo/png_images/welding_torch.png`:
+
+```
+ros2 launch examplerobot_gazebo examplerobot_gazebo.launch.py robot:=aubo_i10 tool:=torch
+ros2 launch examplerobot_interface visual_servo.launch.py robot:=aubo_i10 language:=cpp   # works with the torch too
+```
+
+<img src="examplerobot_gazebo/png_images/aubo_welding_torch.png" alt="the AUBO i10 with the welding torch: aluminium bracket, chrome clamp holding the black torch body, bent chrome neck, copper nozzle" width="500"/>
+
+An aluminium bracket on the flange holds a chrome clamp, and the black torch body slides in the clamp so that its back end is flush with the clamp. The neck bends the torch 90 degrees from the flange axis down to a copper nozzle, with the contact tip and 15 mm of wire past it. The end of the wire is the `end_effector` frame (the tool centre point), its z axis along the nozzle. The wrist camera sits on the bracket, looking along the nozzle and tilted 25 degrees towards it. There are no fingers, so `gripper_controller` is not started. The torch is `examplerobot_description/urdf/welding_torch.xacro`; its meshes come from `examplerobot_description/tools/make_welding_torch.py`, which also prints the numbers the xacro needs if the torch's dimensions change. MoveIt still uses the gripper (`tool:=torch` is a Gazebo launch option only).
+
+With the torch, the visual servoing test passes except when the bowl is very close to the robot (about 0.35 m from its base axis). There the tool centre point is 16 cm from the flange, and holding it 0.2 m above the bowl folds the elbow to 2.8 rad. The demo's solver leaves the rotation about the nozzle free, so it does not swing the torch round to put the flange on the outside, and it stops 12 cm short.
 
 The AUBO i10 (`examplerobot_description/urdf/aubo_i10.xacro`) is ported from the ROS 1 `aubo_description` package of [AuboRobot/aubo_robot](https://github.com/AuboRobot/aubo_robot) (`Noetic` branch); its meshes are in `examplerobot_description/meshes/aubo_i10` (BSD license, see the README there). It has the same gripper, wrist camera, `end_effector` frame and controller names as examplerobot. Its joints are `shoulder_joint`, `upperArm_joint`, `foreArm_joint`, `wrist1_joint`, `wrist2_joint` and `wrist3_joint`, its controllers are in `examplerobot_gazebo/config/ros2_controllers_aubo_i10.yaml`, and its MoveIt planning group is `aubo_i10_arm` (`examplerobot_moveit_config/config/aubo_i10.srdf`). The robots and their files are listed in `examplerobot_moveit_config/launch/robots.py` (and in `ROBOTS` of the Gazebo launch file).
 

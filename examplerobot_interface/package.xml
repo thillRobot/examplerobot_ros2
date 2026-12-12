@@ -2,7 +2,7 @@
 <package format="3">
   <name>examplerobot_interface</name>
   <version>0.1.0</version>
-  <description>MoveIt 2 C++ examples and a visual servoing demo (Python) for examplerobot</description>
+  <description>MoveIt 2 C++ examples and a visual servoing demo (Python and C++) for examplerobot</description>
   <maintainer email="thill@todo.todo">thill</maintainer>
   <license>BSD</license>
 
@@ -14,14 +14,16 @@
   <depend>geometry_msgs</depend>
   <depend>control_msgs</depend>
   <depend>moveit_msgs</depend>
+  <depend>sensor_msgs</depend>
+  <depend>std_msgs</depend>
+  <depend>trajectory_msgs</depend>
+  <depend>urdf</depend>
+  <depend>eigen</depend>
 
   <exec_depend>examplerobot_moveit_config</exec_depend>
   <exec_depend>moveit_configs_utils</exec_depend>
   <exec_depend>moveit_servo</exec_depend>
   <exec_depend>rclpy</exec_depend>
-  <exec_depend>sensor_msgs</exec_depend>
-  <exec_depend>std_msgs</exec_depend>
-  <exec_depend>trajectory_msgs</exec_depend>
   <exec_depend>python3-numpy</exec_depend>
   <exec_depend>ros_gz_bridge</exec_depend>
 

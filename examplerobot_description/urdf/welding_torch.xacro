@@ -1,0 +1,68 @@
+<?xml version="1.0" ?>
+<!-- Robot welding torch, modelled on examplerobot_gazebo/png_images/welding_torch.png: an aluminium
+     bracket on the tool flange, a chrome clamp collar holding the black torch body, a neck that bends the torch
+     90 degrees away from the flange axis, and a copper nozzle. The meshes and the numbers below come from
+     tools/make_welding_torch.py (all in the flange frame: z out of the flange, the nozzle points along +x).
+
+     <xacro:welding_torch parent="wrist3_Link" xyz="0 0 0" /> puts the torch on the flange at xyz in the
+     parent, and adds:
+       end_effector   the tool centre point (TCP): the end of the wire, 15 mm past the nozzle, z axis along
+                      the nozzle (the point MoveIt and the visual servo move)
+       camera_link    the wrist camera, on the bracket beside the neck, looking along the nozzle and tilted
+                      25 degrees towards it, so its view centre crosses the nozzle line about 0.2 m past the TCP
+     It needs gripper_camera.xacro (for wrist_camera). -->
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro">
+
+  <xacro:macro name="welding_torch" params="parent xyz">
+  <xacro:property name="meshes" value="package://examplerobot_description/meshes/welding_torch" />
+
+  <link name="welding_torch">
+    <inertial>
+      <origin xyz="-0.03 0 0.10" />
+      <mass value="1.2" />
+      <inertia ixx="0.003" ixy="0" ixz="0" iyy="0.003" iyz="0" izz="0.003" />
+    </inertial>
+    <!-- One mesh per material; the colours, roughness and metalness are in welding_torch.mtl -->
+    <xacro:macro name="torch_part" params="name">
+      <visual name="${name}">
+        <geometry><mesh filename="${meshes}/${name}.obj" /></geometry>
+      </visual>
+    </xacro:macro>
+    <xacro:torch_part name="aluminium" />  <!-- bracket -->
+    <xacro:torch_part name="chrome" />     <!-- collar and neck -->
+    <xacro:torch_part name="black" />      <!-- torch body and insulator -->
+    <xacro:torch_part name="copper" />     <!-- nozzle -->
+    <xacro:torch_part name="brass" />      <!-- contact tip -->
+    <xacro:torch_part name="wire" />
+    <!-- Collisions: the bracket, the collar with the body, and the straight end of the neck with the nozzle -->
+    <collision>
+      <origin xyz="-0.015 0 0.035" />
+      <geometry><box size="0.09 0.034 0.07" /></geometry>
+    </collision>
+    <collision>
+      <origin xyz="-0.0566 0 0.1163" rpy="0 0.8727 0" />
+      <geometry><cylinder radius="0.024" length="0.100" /></geometry>
+    </collision>
+    <collision>
+      <origin xyz="0.0891 0 0.1753" rpy="0 1.5708 0" />
+      <geometry><cylinder radius="0.0125" length="0.107" /></geometry>
+    </collision>
+  </link>
+  <joint name="${parent}__welding_torch" type="fixed">
+    <parent link="${parent}" />
+    <child link="welding_torch" />
+    <origin xyz="${xyz}" />
+  </joint>
+
+  <link name="end_effector" />
+  <joint name="welding_torch__end_effector" type="fixed">
+    <parent link="welding_torch" />
+    <child link="end_effector" />
+    <origin xyz="0.1576 0 0.1753" rpy="0 1.5708 0" />  <!-- z axis = +x of the flange, along the nozzle -->
+  </joint>
+
+  <xacro:wrist_camera parent="welding_torch" xyz="0.05 0 0.03" rpy="0 -0.44 0" />
+
+  </xacro:macro>
+
+</robot>
