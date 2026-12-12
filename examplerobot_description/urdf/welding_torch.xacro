@@ -1,6 +1,6 @@
 <?xml version="1.0" ?>
 <!-- Robot welding torch, modelled on examplerobot_gazebo/png_images/welding_torch.png: an aluminium
-     bracket on the tool flange, a chrome clamp collar holding the black torch body, a neck that bends the torch
+     bracket (a strip) on the tool flange, a chrome clamp collar holding the black torch body, a neck that bends the torch
      90 degrees away from the flange axis, and a copper nozzle. The meshes and the numbers below come from
      tools/make_welding_torch.py (all in the flange frame: z out of the flange, the nozzle points along +x).
 
@@ -8,8 +8,10 @@
      parent, and adds:
        end_effector   the tool centre point (TCP): the end of the wire, 15 mm past the nozzle, z axis along
                       the nozzle (the point MoveIt and the visual servo move)
-       camera_link    the wrist camera, on the bracket beside the neck, looking along the nozzle and tilted
-                      25 degrees towards it, so its view centre crosses the nozzle line about 0.2 m past the TCP
+       camera_link    the wrist camera, flat on the nozzle-side edge of the bracket strip near the flange: it
+                      looks along the nozzle, tilted 36.7 degrees towards it (square to the edge), so its
+                      view centre crosses the nozzle line 3 cm past the TCP. All its view is in front of the
+                      flange, so the robot's wrist is never in its picture; the nozzle's tip is, at the top.
      It needs gripper_camera.xacro (for wrist_camera). -->
 <robot xmlns:xacro="http://www.ros.org/wiki/xacro">
 
@@ -36,8 +38,8 @@
     <xacro:torch_part name="wire" />
     <!-- Collisions: the bracket, the collar with the body, and the straight end of the neck with the nozzle -->
     <collision>
-      <origin xyz="-0.015 0 0.035" />
-      <geometry><box size="0.09 0.034 0.07" /></geometry>
+      <origin xyz="-0.03 0 0.04" />
+      <geometry><box size="0.06 0.034 0.08" /></geometry>
     </collision>
     <collision>
       <origin xyz="-0.0566 0 0.1163" rpy="0 0.8727 0" />
@@ -61,7 +63,7 @@
     <origin xyz="0.1576 0 0.1753" rpy="0 1.5708 0" />  <!-- z axis = +x of the flange, along the nozzle -->
   </joint>
 
-  <xacro:wrist_camera parent="welding_torch" xyz="0.05 0 0.03" rpy="0 -0.44 0" />
+  <xacro:wrist_camera parent="welding_torch" xyz="0.0003 0 0.0332" rpy="0 -0.641 0" />
 
   </xacro:macro>
 

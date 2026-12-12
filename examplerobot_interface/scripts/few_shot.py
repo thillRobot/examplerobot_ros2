@@ -28,7 +28,9 @@ from PIL import Image
 
 CROP = 340           # the middle CROP x CROP pixels of each picture are used (see crop)
 ROTATIONS = range(0, 360, 30)  # each straight-down support picture is also stored turned by these angles [deg]
-DEFAULT_THRESHOLD = 0.60       # a best score below this means "unknown part" (see classify)
+DEFAULT_THRESHOLD = 0.875      # a best score below this means "unknown part" (see classify). Measured with
+                               # few_shot_eval.py on the weld parts: the right part scored 0.884 to 0.947,
+                               # parts that were not learned mostly below 0.87. Measure again for other parts.
 
 
 # ------------------------------------------------------------------ 1. pictures to feature vectors

@@ -44,7 +44,7 @@ install(DIRECTORY launch config
   DESTINATION share/${PROJECT_NAME})
 
 # Python: the visual servoing demo and its kinematics module (imported from the same folder)
-install(PROGRAMS scripts/visual_servo.py DESTINATION lib/${PROJECT_NAME})
-install(FILES scripts/kinematics.py DESTINATION lib/${PROJECT_NAME})
+install(PROGRAMS scripts/visual_servo.py scripts/part_scanner.py scripts/few_shot_eval.py scripts/few_shot_demo.py DESTINATION lib/${PROJECT_NAME})
+install(FILES scripts/kinematics.py scripts/few_shot.py scripts/self_collision.py DESTINATION lib/${PROJECT_NAME})
 
 ament_package()

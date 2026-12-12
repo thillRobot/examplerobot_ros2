@@ -36,6 +36,7 @@ class Joint:
 
     def __init__(self, element):
         self.name, self.type = element.get('name'), element.get('type')
+        self.child = element.find('child').get('link')   # the link the joint moves
         origin = element.find('origin')
         xyz = origin.get('xyz', '0 0 0') if origin is not None else '0 0 0'
         rpy = origin.get('rpy', '0 0 0') if origin is not None else '0 0 0'

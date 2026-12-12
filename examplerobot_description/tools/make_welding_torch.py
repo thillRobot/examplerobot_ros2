@@ -5,7 +5,8 @@ examplerobot_gazebo/png_images/welding_torch.png.
 All in the tool flange frame, in metres: the flange is the xy plane, +z points out of it, and the
 torch is in the xz plane. Going out from the flange:
 
-  bracket    an aluminium plate on the flange, reaching out and away from the nozzle side (-x) to ...
+  bracket    an aluminium strip from the flange, leaning away from the nozzle side (-x), up to ...
+             (the wrist camera sits on its edge, see urdf/welding_torch.xacro)
   collar     ... the chrome clamp collar, its axis tilted BODY_ANGLE from z towards +x, that holds ...
   body       ... the black torch body: its back end is flush with the back of the collar (nothing
              sticks out behind the clamp) and it comes out of the front of the collar
@@ -152,11 +153,11 @@ def build():
     body_axis = direction(BODY_ANGLE)
     towards_nozzle = direction(BODY_ANGLE + np.pi / 2)  # across the collar, the flange side
 
-    # The bracket: from the flange face up to a seat under the collar
+    # The bracket: a strip from the flange face to the back half of the collar's underside (its seat)
     seat = BODY_CENTRE + COLLAR_RADIUS * towards_nozzle
-    s_back, s_front = seat - 0.45 * COLLAR_LENGTH * body_axis, seat + 0.45 * COLLAR_LENGTH * body_axis
-    outline = [(0.035, 0.0), (0.035, 0.050), (s_front[0], s_front[2]), (s_back[0], s_back[2]), (-0.060, 0.0)]
-    extruded_polygon(parts['aluminium'], outline, BRACKET_HALF_WIDTH)
+    seat_back, seat_middle = seat - 0.45 * COLLAR_LENGTH * body_axis, seat
+    strip = [(-0.035, 0.0), (0.010, 0.0), (seat_middle[0], seat_middle[2]), (seat_back[0], seat_back[2])]
+    extruded_polygon(parts['aluminium'], strip, BRACKET_HALF_WIDTH)
 
     # The collar, and the torch body in it, from the collar's back face to BODY_OUT past its front
     back, front = BODY_CENTRE - COLLAR_LENGTH / 2 * body_axis, BODY_CENTRE + COLLAR_LENGTH / 2 * body_axis

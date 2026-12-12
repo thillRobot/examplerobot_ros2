@@ -14,7 +14,7 @@ The frame assigments for each link follow the modified Denavit and Hartenberg co
 - `examplerobot_description`: physical description of the robots (geometry, mass, etc.) in URDF with xacro, plus their `ros2_control` joints
 - `examplerobot_gazebo`: Gazebo (Harmonic) world, launch file and controller config
 - `examplerobot_moveit_config`: MoveIt 2 configuration (SRDF, kinematics, controllers, planning scene) and a launch file for Gazebo + MoveIt + RViz
-- `examplerobot_interface`: MoveIt 2 C++ examples (MoveGroupInterface and Servo), and a visual servoing demo with the wrist and base cameras (Python, and the same node in C++)
+- `examplerobot_interface`: MoveIt 2 C++ examples (MoveGroupInterface and Servo), a visual servoing demo with the wrist and base cameras (Python, and the same node in C++), and few-shot part recognition with the wrist camera (Python)
 
 ## Environment
 
@@ -241,6 +241,55 @@ Two details matter here:
 - The bowl must be within reach. examplerobot can hold its tool pointing down 0.2 m above the table only up to about 0.55 m from its base axis (the AUBO i10 much farther); beyond that the arm stretches toward the bowl and stops short.
 - The search sees the table in front of the robot, not behind it, and the arm itself can hide the bowl from the base camera.
 
+### Few-shot part recognition
+
+The robot learns a part by photographing it with the wrist camera, in about 30 s, and can then tell which learned part an unknown part is, or that it is none of them:
+
+```
+ros2 launch examplerobot_gazebo examplerobot_gazebo.launch.py robot:=aubo_i10
+ros2 run examplerobot_gazebo spawn_weld_parts.py weld_part_007 --x 0.70 --y 0     # a part on the imaging spot
+ros2 run examplerobot_interface part_scanner.py learn bracket_a                    # learn it as bracket_a
+# ... learn more parts the same way, then put any part on the spot:
+ros2 run examplerobot_interface part_scanner.py classify
+ros2 run examplerobot_interface part_scanner.py list                               # or forget NAME
+```
+
+It needs [PyTorch](https://pytorch.org/) and torchvision, which ROS does not install. One way is a virtual environment that can still see the ROS Python packages, and running the scripts with its Python:
+
+```
+python3 -m venv --system-site-packages ~/fsvenv && ~/fsvenv/bin/pip install torch torchvision
+~/fsvenv/bin/python install/examplerobot_interface/lib/examplerobot_interface/part_scanner.py classify
+```
+
+**How it works** (`examplerobot_interface/scripts/few_shot.py`, `part_scanner.py`). This is metric-based few-shot learning, as in Prototypical Networks and SimpleShot: nothing is trained, so one look at a part is enough to learn it.
+
+1. **Photograph.** The imaging spot is 0.6 m in front of the robot, at (0.70, 0) in the world (`--spot` moves it). The arm puts the wrist camera 0.7 m from the spot: once straight down, then at points on a ring around the spot, looking down at 50 degrees (8 around the ring to learn, 4 to classify). For each viewpoint, inverse kinematics (damped least squares on the URDF chain to `camera_optical_frame`) gives the joint angles. The solver is restarted from other angles if it gets stuck, or if the arm would be in the picture: the check takes the arm as thick line segments through its joints and tests whether any of it is inside the cone the classifier's crop sees. Viewpoints the arm cannot reach, or only with itself in the way, are skipped (with the AUBO i10 and the torch: two of 9 for learning, two of 5 for classifying). The arm goes there, and the next image is kept once it is still. The middle 340 x 340 pixels of each image (about 0.5 m of table) are used.
+2. **Embed.** A ResNet-50 trained on ImageNet, without its last layer, turns each picture into 2048 numbers: a feature vector. Pictures of the same object from similar viewpoints give similar vectors.
+3. **Learn.** The part's feature vectors are stored under its name in `~/.ros/part_library/NAME/`, with the pictures. The straight-down picture is also stored turned in 30 degree steps, which is what the camera would see if the part were turned, so a part is recognised however it lies.
+4. **Classify.** Each picture of the unknown part is compared with every stored picture by cosine similarity. A part's score is the similarity of each picture's closest stored picture of that part, averaged over the pictures. The best part wins if it scores at least `--threshold` (0.875); otherwise the part is unknown.
+
+`few_shot_eval.py` tests it in simulation. It learns some weld parts, then puts each back on the spot turned to a random angle and up to 3 cm off centre and classifies it, and then tries parts that were not learned:
+
+```
+~/fsvenv/bin/python install/examplerobot_interface/lib/examplerobot_interface/few_shot_eval.py --learn 10 --unknown 5
+```
+
+Two runs, of 10 learned and 5 unknown parts each, with the AUBO i10 and the welding torch:
+
+| | learned parts recognised | unknown parts reported as unknown | score of the right part | best score of an unknown part |
+|---|---|---|---|---|
+| `--seed 1` (used to choose the threshold) | 10 of 10 | 5 of 5 at 0.875 | 0.886 to 0.943 | 0.821 to 0.867 |
+| `--seed 2` (new parts) | 10 of 10 | 4 of 5 | 0.884 to 0.947 | 0.834 to 0.886 |
+
+Telling learned parts apart is reliable: the right part ranked first in all 20 tests, at random angles, and usually by a clear margin. Saying "unknown" is harder, because the scores are close: every weld part is grey metal plates on the same table. The miss was a two-plate aluminum part, which scored 0.886 against a learned two-plate steel part of about the same size. A higher threshold rejects more unknown parts but also more learned ones. Also tried, with no clear gain on these parts: greying out the table (by subtracting a picture of the empty spot), subtracting the mean feature vector (SimpleShot's centring), and DINOv2 in place of ResNet-50.
+
+Limits:
+
+- The part must be on the imaging spot, within a few centimetres of its middle, and alone; the pictures are fixed crops, not detections.
+- A part's size is part of what is learned (the crop is a fixed size), so a part is recognised at the size it was learned, as here.
+- The arm moves between viewpoints in joint space without checking for collisions. The viewpoints are 0.7 m from the spot, well above parts up to 18 in.
+- The threshold suits these weld parts; for other parts, measure it again with `few_shot_eval.py`.
+
 ### Robots
 
 Every launch file takes `robot:=examplerobot` (default) or `robot:=aubo_i10`; use the same value for the simulation and the examples:
@@ -261,7 +310,7 @@ ros2 launch examplerobot_interface visual_servo.launch.py robot:=aubo_i10 langua
 
 <img src="examplerobot_gazebo/png_images/aubo_welding_torch.png" alt="the AUBO i10 with the welding torch: aluminium bracket, chrome clamp holding the black torch body, bent chrome neck, copper nozzle" width="500"/>
 
-An aluminium bracket on the flange holds a chrome clamp, and the black torch body slides in the clamp so that its back end is flush with the clamp. The neck bends the torch 90 degrees from the flange axis down to a copper nozzle, with the contact tip and 15 mm of wire past it. The end of the wire is the `end_effector` frame (the tool centre point), its z axis along the nozzle. The wrist camera sits on the bracket, looking along the nozzle and tilted 25 degrees towards it. There are no fingers, so `gripper_controller` is not started. The torch is `examplerobot_description/urdf/welding_torch.xacro`; its meshes come from `examplerobot_description/tools/make_welding_torch.py`, which also prints the numbers the xacro needs if the torch's dimensions change. MoveIt still uses the gripper (`tool:=torch` is a Gazebo launch option only).
+An aluminium bracket, a strip leaning back from the flange, holds a chrome clamp, and the black torch body slides in the clamp so that its back end is flush with the clamp. The neck bends the torch 90 degrees from the flange axis down to a copper nozzle, with the contact tip and 15 mm of wire past it. The end of the wire is the `end_effector` frame (the tool centre point), its z axis along the nozzle. The wrist camera sits flat on the bracket strip's edge near the flange, looking along the nozzle, tilted 36.7 degrees towards it, so it sees the nozzle's tip at the top of its picture. There are no fingers, so `gripper_controller` is not started. The torch is `examplerobot_description/urdf/welding_torch.xacro`; its meshes come from `examplerobot_description/tools/make_welding_torch.py`, which also prints the numbers the xacro needs if the torch's dimensions change. MoveIt still uses the gripper (`tool:=torch` is a Gazebo launch option only).
 
 With the torch, the visual servoing test passes except when the bowl is very close to the robot (about 0.35 m from its base axis). There the tool centre point is 16 cm from the flange, and holding it 0.2 m above the bowl folds the elbow to 2.8 rad. The demo's solver leaves the rotation about the nozzle free, so it does not swing the torch round to put the flange on the outside, and it stops 12 cm short.
 
