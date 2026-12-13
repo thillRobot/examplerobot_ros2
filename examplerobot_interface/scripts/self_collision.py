@@ -1,7 +1,7 @@
 """Whether the tool on the robot's flange (a gripper or welding torch, and the wrist camera) would hit the arm.
 
 Gazebo does not stop a robot from moving through itself, so poses are checked here before the arm is sent
-to them. Both sides are taken from the robot description's <collision> shapes:
+to them. (It does stop it on the table: SelfCollision.points gives the arm's points for checks like that.) Both sides are taken from the robot description's <collision> shapes:
 
   the tool    the links fixed to the arm's last moving link (the flange), e.g. welding_torch and camera_link
   the arm     the links of the moving chain, except the flange link itself: the tool is bolted to it
@@ -169,10 +169,26 @@ class SelfCollision:
                 nearest, nearest_link = distance, name
         return nearest, nearest_link
 
-    def path_clearance(self, q_from, q_to, step=0.02):
-        """The smallest clearance along a straight move in joint space from q_from to q_to (how the arm
-        controller moves between two points), checked every `step` radians of the joint that moves most."""
+    def points(self, q):
+        """The points on the tool and on the arm's moving links (all but base_link) with the joints at q, in
+        the base frame: to check them against things around the robot, such as the table it stands on."""
+        angles = q if isinstance(q, dict) else dict(zip(self.names, q))
+        T_flange = self.flange.forward(angles)
+        points = [self.tool @ T_flange[:3, :3].T + T_flange[:3, 3]]
+        for name, chain, tree in self.arm:
+            if chain is not None:
+                T = chain.forward(angles)
+                points.append(tree.data @ T[:3, :3].T + T[:3, 3])
+        return np.concatenate(points)
+
+    @staticmethod
+    def along(q_from, q_to, step=0.02):
+        """Joint angles along a straight move in joint space from q_from to q_to (how the arm controller moves
+        between two points), every `step` radians of the joint that moves most, both ends included."""
         q_from, q_to = np.asarray(q_from, float), np.asarray(q_to, float)
         count = max(1, int(np.ceil(np.abs(q_to - q_from).max() / step)))
-        return min((self.clearance(q_from + s * (q_to - q_from)) for s in np.linspace(0, 1, count + 1)),
-                   key=lambda result: result[0])
+        return [q_from + s * (q_to - q_from) for s in np.linspace(0, 1, count + 1)]
+
+    def path_clearance(self, q_from, q_to, step=0.02):
+        """The smallest clearance (and its link) along a straight move in joint space from q_from to q_to."""
+        return min((self.clearance(q) for q in self.along(q_from, q_to, step)), key=lambda result: result[0])

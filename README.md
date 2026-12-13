@@ -263,10 +263,10 @@ python3 -m venv --system-site-packages ~/fsvenv && ~/fsvenv/bin/pip install torc
 
 **How it works** (`examplerobot_interface/scripts/few_shot.py`, `part_scanner.py`). This is metric-based few-shot learning, as in Prototypical Networks and SimpleShot: nothing is trained, so one look at a part is enough to learn it.
 
-1. **Photograph.** The imaging spot is 0.6 m in front of the robot, at (0.70, 0) in the world (`--spot` moves it). The arm puts the wrist camera 0.7 m from the spot: once straight down, then at points on a ring around the spot, looking down at 50 degrees (8 around the ring to learn, 4 to classify). For each viewpoint, inverse kinematics (damped least squares on the URDF chain to `camera_optical_frame`) gives the joint angles. The solver is restarted from other angles if it gets stuck, or if the arm would be in the picture: the check takes the arm as thick line segments through its joints and tests whether any of it is inside the cone the classifier's crop sees. Viewpoints the arm cannot reach, or only with itself in the way, are skipped (with the AUBO i10 and the torch: two of 9 for learning, two of 5 for classifying). The arm goes there, and the next image is kept once it is still. The middle 340 x 340 pixels of each image (about 0.5 m of table) are used.
+1. **Photograph.** The imaging spot is 0.6 m in front of the robot, at (0.70, 0) in the world (`--spot` moves it). The arm puts the wrist camera 0.7 m from the spot: once straight down, then at points on a ring around the spot, looking down at 50 degrees (8 around the ring to learn, 4 to classify). For each viewpoint, inverse kinematics (damped least squares on the URDF chain to `camera_optical_frame`) gives the joint angles. The solver is restarted from other angles if it gets stuck, or if the arm would be in the picture: the check takes the arm as thick line segments through its joints and tests whether any of it is inside the cone the classifier's crop sees. Viewpoints the arm cannot reach, or only with itself in the way, are skipped (with the AUBO i10 and the torch: two of 9 for learning, two of 5 for classifying). The arm goes there, and the next image is kept once it is still. The middle 340 x 340 pixels of each image (about 0.5 m of table) are used. With the welding torch, the nozzle is in the top of every picture; it is painted over in grey first (`tool_mask` in `part_scanner.py` projects the torch's meshes through the camera model to find its pixels), so it does not make all parts look alike.
 2. **Embed.** A ResNet-50 trained on ImageNet, without its last layer, turns each picture into 2048 numbers: a feature vector. Pictures of the same object from similar viewpoints give similar vectors.
 3. **Learn.** The part's feature vectors are stored under its name in `~/.ros/part_library/NAME/`, with the pictures. The straight-down picture is also stored turned in 30 degree steps, which is what the camera would see if the part were turned, so a part is recognised however it lies.
-4. **Classify.** Each picture of the unknown part is compared with every stored picture by cosine similarity. A part's score is the similarity of each picture's closest stored picture of that part, averaged over the pictures. The best part wins if it scores at least `--threshold` (0.875); otherwise the part is unknown.
+4. **Classify.** Each picture of the unknown part is compared with every stored picture by cosine similarity. A part's score is the similarity of each picture's closest stored picture of that part, averaged over the pictures. The best part wins if it scores at least `--threshold` (0.85); otherwise the part is unknown.
 
 `few_shot_eval.py` tests it in simulation. It learns some weld parts, then puts each back on the spot turned to a random angle and up to 3 cm off centre and classifies it, and then tries parts that were not learned:
 
@@ -278,10 +278,18 @@ Two runs, of 10 learned and 5 unknown parts each, with the AUBO i10 and the weld
 
 | | learned parts recognised | unknown parts reported as unknown | score of the right part | best score of an unknown part |
 |---|---|---|---|---|
-| `--seed 1` (used to choose the threshold) | 10 of 10 | 5 of 5 at 0.875 | 0.886 to 0.943 | 0.821 to 0.867 |
-| `--seed 2` (new parts) | 10 of 10 | 4 of 5 | 0.884 to 0.947 | 0.834 to 0.886 |
+| `--seed 1` | 10 of 10 | 5 of 5 | 0.860 to 0.930 | 0.752 to 0.840 |
+| `--seed 2` | 8 of 10 | 4 of 5 | 0.815 to 0.932 | 0.800 to 0.864 |
 
-Telling learned parts apart is reliable: the right part ranked first in all 20 tests, at random angles, and usually by a clear margin. Saying "unknown" is harder, because the scores are close: every weld part is grey metal plates on the same table. The miss was a two-plate aluminum part, which scored 0.886 against a learned two-plate steel part of about the same size. A higher threshold rejects more unknown parts but also more learned ones. Also tried, with no clear gain on these parts: greying out the table (by subtracting a picture of the empty spot), subtracting the mean feature vector (SimpleShot's centring), and DINOv2 in place of ResNet-50.
+The threshold, 0.85, was chosen from these two runs: it gets the most of the 30 tests right (27).
+
+Telling learned parts apart works well: the right part ranked first in 19 of the 20 tests, at random angles. The exception was weld_part_037, ranked just behind weld_part_022, a part of the same build (a base plate with two upright plates). Saying "unknown" is harder, because the scores are close: every weld part is grey metal plates on the same table. The unknown part that got through was a two-plate aluminum part, which scored 0.864 against a learned two-plate steel part of about the same size; the learned part that fell short, weld_part_078, is mostly a thin upright plate, which the nozzle hides in the straight-down picture. A higher threshold rejects more unknown parts but also more learned ones. Also tried, with no clear gain on these parts: greying out the table (by subtracting a picture of the empty spot), subtracting the mean feature vector (SimpleShot's centring), and DINOv2 in place of ResNet-50.
+
+`few_shot_demo.py` records a video of it (about 4 minutes; one is in [examplerobot_gazebo/videos/few_shot_demo.mp4](examplerobot_gazebo/videos/few_shot_demo.mp4)): the robot learns three parts, then classifies them turned to new angles and a part it has not learned. The video shows a scene camera added for the demo and the wrist camera side by side, with the pictures taken, the learned parts and the score bars, and subtitles that explain each step:
+
+```
+~/fsvenv/bin/python install/examplerobot_interface/lib/examplerobot_interface/few_shot_demo.py --output few_shot_demo.mp4
+```
 
 Limits:
 

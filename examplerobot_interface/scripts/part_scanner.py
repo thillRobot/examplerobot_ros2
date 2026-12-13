@@ -18,7 +18,8 @@ learn a part it takes LEARN_RING pictures around the ring; to classify one, CLAS
 To put the camera at a viewpoint the arm needs joint angles that give that camera pose: inverse kinematics,
 solved numerically from the URDF (solve_ik). Then it sends them to the arm's trajectory controller, waits
 until the arm is there and still, and keeps the next camera image. A pose is only used if the arm is not in
-the picture (arm_blocks_view) and the tool keeps clear of the arm, there and on the way (self_collision.py).
+the picture (arm_blocks_view) and nothing hits anything, there and on the way (move_problem): the tool and
+the arm (self_collision.py), and the arm or tool and the table or the part.
 """
 import argparse
 import os
@@ -33,8 +34,8 @@ from std_msgs.msg import String
 from trajectory_msgs.msg import JointTrajectory, JointTrajectoryPoint
 
 import few_shot
-from kinematics import Chain
-from self_collision import SelfCollision
+from kinematics import Chain, rotation_rpy, transform
+from self_collision import SelfCollision, find_package_file, link_points, stl_triangles
 
 VIEW_DISTANCE = 0.70       # camera to the middle of the imaging spot [m]
 ELEVATION = np.radians(50)  # the ring's viewpoints look down at the spot from this angle above the table
@@ -44,11 +45,16 @@ JOINT_SPEED = 0.6          # the fastest joint moves at most this fast between v
 SETTLE = 0.6               # wait this long after arriving, for the arm to be still [s]
 IK_RESTARTS = 20           # random starting points to try when inverse kinematics fails from the usual ones
 ARM_RADIUS = 0.12          # the arm's links count as this thick when checking that they do not block the view [m]
-MIN_CLEARANCE = 0.015      # the tool must stay this far from the arm, at a viewpoint and moving to it [m]
                            # (the line through the joints is not the middle of the links; a pose where the
                            # forearm filled the picture needed 0.093 to be caught)
+MIN_CLEARANCE = 0.015      # the tool must stay this far from the arm, at a viewpoint and moving to it [m]
+MIN_HEIGHT = 0.03          # ... and the arm and tool this far above the table the robot stands on [m]
+PART_ZONE = (0.27, 0.30)   # ... and out of a cylinder this wide (radius) and high around the part [m]
+                           # (the weld parts reach out 0.256 and up 0.27; they may be 3 cm off centre)
 CAMERA_FOV, CAMERA_WIDTH = 1.2, 640  # the wrist camera's horizontal field of view [rad] and width [pixels]
 CROP_ANGLE = np.arctan(few_shot.CROP / CAMERA_WIDTH * np.tan(CAMERA_FOV / 2))  # half the crop's view [rad]
+TOOL_GREY = (124, 116, 104)  # what the tool in the picture is painted over with: the average ImageNet colour
+TOOL_MARGIN = 4              # pixels added around the tool's outline, for its shading and edges
 
 
 # ------------------------------------------------------------------ viewpoints: where the camera goes
@@ -142,6 +148,92 @@ def arm_blocks_view(chain, q, spot):
     return False
 
 
+def obj_triangles(path):
+    """The triangles (n x 3 x 3) of a Wavefront OBJ file; polygons are split into triangles."""
+    vertices, triangles = [], []
+    for line in open(path):
+        words = line.split()
+        if words and words[0] == 'v':
+            vertices.append([float(v) for v in words[1:4]])
+        elif words and words[0] == 'f':
+            corners = [int(word.split('/')[0]) - 1 for word in words[1:]]   # "v/vt/vn", counted from 1
+            triangles += [[corners[0], corners[k], corners[k + 1]] for k in range(1, len(corners) - 1)]
+    return np.array(vertices)[np.array(triangles)]
+
+
+def tool_mask(urdf_xml, width, height, fov=CAMERA_FOV):
+    """Which pixels of the wrist camera's pictures show the tool (e.g. the welding torch's nozzle), as a
+    PIL mask (255 = tool). The tool is fixed to the camera's mount, so it is in the same place in every
+    picture; it says nothing about the part, but would make every part look a little alike. The tool links
+    are the links fixed to the arm's flange, except the camera's own; their <visual> meshes (and shapes) are
+    projected through the pinhole camera model: a point (x, y, z) in the optical frame is at pixel
+    (cx + f x / z, cy + f y / z), with f = (width / 2) / tan(fov / 2)."""
+    from PIL import ImageDraw, ImageFilter
+    import xml.etree.ElementTree as ET
+    robot = ET.fromstring(urdf_xml)
+    links = {link.get('name'): link for link in robot.findall('link')}
+    joints = robot.findall('joint')
+    children = {}
+    for joint in joints:
+        if joint.get('type') == 'fixed':
+            children.setdefault(joint.find('parent').get('link'), []).append(joint.find('child').get('link'))
+    camera_body = next(j.find('parent').get('link') for j in joints
+                       if j.find('child').get('link') == 'camera_optical_frame')
+    flange = Chain(urdf_xml, 'base_link', 'camera_optical_frame').joints[-1].child
+    tool, todo = [], [flange]          # the flange and what is fixed to it, but not the camera body and below
+    while todo:
+        name = todo.pop()
+        if name != camera_body:
+            tool.append(name)
+            todo += children.get(name, [])
+
+    f, cx, cy = width / 2 / np.tan(fov / 2), width / 2, height / 2
+    T_camera = Chain(urdf_xml, flange, 'camera_optical_frame').forward({})
+    mask = PILImage.new('L', (width, height), 0)
+    draw = ImageDraw.Draw(mask)
+    for name in tool:
+        T_link = Chain(urdf_xml, flange, name).forward({}) if name != flange else np.eye(4)
+        to_camera = np.linalg.inv(T_camera) @ T_link
+        for visual in links[name].findall('visual'):
+            shape = visual.find('geometry')[0]
+            origin = visual.find('origin')
+            xyz = origin.get('xyz', '0 0 0') if origin is not None else '0 0 0'
+            rpy = origin.get('rpy', '0 0 0') if origin is not None else '0 0 0'
+            T = to_camera @ transform(rotation_rpy(*map(float, rpy.split())), list(map(float, xyz.split())))
+            if shape.tag == 'mesh':
+                path = find_package_file(shape.get('filename'))
+                triangles = obj_triangles(path) if path.lower().endswith('.obj') else stl_triangles(path)
+                triangles = triangles * np.array([float(v) for v in shape.get('scale', '1 1 1').split()])
+            else:                      # a box, cylinder or sphere: its points, drawn as small triangles
+                points = link_points(ET.fromstring(f'<link><collision>{ET.tostring(visual.find("geometry")).decode()}'
+                                                   '</collision></link>'))
+                triangles = np.repeat(points[:, None], 3, axis=1)
+            points = triangles.reshape(-1, 3) @ T[:3, :3].T + T[:3, 3]
+            z = points[:, 2].reshape(-1, 3)
+            pixels = np.c_[cx + f * points[:, 0] / points[:, 2], cy + f * points[:, 1] / points[:, 2]]
+            for corners, depth in zip(pixels.reshape(-1, 3, 2), z):
+                if depth.min() > 0.02:  # in front of the camera (behind it is out of view)
+                    draw.polygon([tuple(c) for c in corners], fill=255, outline=255)
+    return mask.filter(ImageFilter.MaxFilter(2 * TOOL_MARGIN + 1))
+
+
+def move_problem(collision, q_from, q_to, spot):
+    """Why the straight move in joint space from q_from to q_to would hit something (the tool hitting the
+    arm, or the arm or tool hitting the table or the part on the spot), or None if it is clear. Gazebo would
+    stop the arm on the table or the part, short of the viewpoint; it would let the tool go through the arm."""
+    radius, height = PART_ZONE
+    for q in collision.along(q_from, q_to)[1:]:    # (not q_from: the arm is there already)
+        if collision.clearance(q)[0] < MIN_CLEARANCE:
+            return 'the tool would hit the arm'
+        points = collision.points(q)
+        if points[:, 2].min() < MIN_HEIGHT:
+            return 'the arm would hit the table'
+        near = np.hypot(points[:, 0] - spot[0], points[:, 1] - spot[1]) < radius
+        if np.any(points[near, 2] < spot[2] + height):
+            return 'the arm would hit the part'
+    return None
+
+
 # ------------------------------------------------------------------ the node
 
 class PartScanner(Node):
@@ -151,6 +243,7 @@ class PartScanner(Node):
         self.q = {}            # the latest joint angles, by name
         self.image = None      # the latest wrist camera image (a PIL image) ...
         self.image_count = 0   # ... and how many have arrived
+        self.tool_mask = None  # the pixels that show the tool (see tool_mask), made with the first picture
         latched = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL)
         self.create_subscription(String, '/robot_description', self.on_description, latched)
         self.create_subscription(JointState, '/joint_states', self.on_joints, 10)
@@ -158,6 +251,7 @@ class PartScanner(Node):
         self.command = self.create_publisher(JointTrajectory, '/arm_controller/joint_trajectory', 1)
 
     def on_description(self, msg):
+        self.description = msg.data
         self.chain = Chain(msg.data, 'base_link', 'camera_optical_frame')
         self.collision = SelfCollision(msg.data)
         self.names = [joint.name for joint in self.chain.joints]
@@ -191,8 +285,9 @@ class PartScanner(Node):
             raise RuntimeError('no robot description, joint states or wrist camera image: is the simulation running?')
 
     def move_to(self, q_goal):
-        """Send the arm to q_goal, wait until it is there and still, and return the next camera image; None
-        if it does not get there (a picture from the wrong place would be learned as the part)."""
+        """Send the arm to q_goal, wait until it is there and still, and return the next camera image, with
+        the tool painted over in grey; None if it does not get there (a picture from the wrong place would be
+        learned as the part)."""
         duration = max(1.5, np.abs(q_goal - self.joint_angles()).max() / JOINT_SPEED)
         point = JointTrajectoryPoint(positions=q_goal.tolist(), velocities=[0.0] * len(q_goal))
         point.time_from_start.sec, point.time_from_start.nanosec = int(duration), int(duration % 1 * 1e9)
@@ -204,7 +299,11 @@ class PartScanner(Node):
         self.wait_until(lambda: self.get_clock().now().nanoseconds * 1e-9 > settled, SETTLE + 1.0)
         count = self.image_count
         self.wait_until(lambda: self.image_count > count, 5.0)   # an image taken after the arm stopped
-        return self.image
+        image = self.image.copy()
+        if self.tool_mask is None or self.tool_mask.size != image.size:
+            self.tool_mask = tool_mask(self.description, *image.size)
+        image.paste(TOOL_GREY, mask=self.tool_mask)
+        return image
 
     def photograph(self, spot, ring):
         """Pictures of the part on the spot: straight down, then ring around it. Viewpoints the arm cannot
@@ -228,16 +327,20 @@ class PartScanner(Node):
                     continue
                 if arm_blocks_view(self.chain, q_goal, spot):
                     why = 'the arm would block the view'
-                elif self.collision.path_clearance(self.joint_angles(), q_goal)[0] < MIN_CLEARANCE:
-                    why = 'the tool would hit the arm'     # there, or on the way from where the arm is now
                 else:
-                    break
+                    problem = move_problem(self.collision, self.joint_angles(), q_goal, spot)  # there or on the way
+                    if problem is None:
+                        break
+                    why = problem
             else:
                 self.get_logger().info(f'viewpoint {i + 1}/{len(poses)}: {why}, skipped')
                 continue
             image = self.move_to(q_goal)
             if image is None:
-                self.get_logger().warn(f'viewpoint {i + 1}/{len(poses)}: the arm did not get there, skipped')
+                error = self.joint_angles() - q_goal
+                worst = int(np.argmax(np.abs(error)))
+                self.get_logger().warn(f'viewpoint {i + 1}/{len(poses)}: the arm did not get there ({self.names[worst]} '
+                                       f'{np.degrees(error[worst]):+.1f} deg off), skipped')
                 continue
             images.append(image)
             kept.append(down)

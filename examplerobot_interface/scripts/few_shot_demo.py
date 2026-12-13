@@ -9,7 +9,9 @@ learned. The video shows, side by side:
   a scene camera   a fixed camera added to the world for the demo (removed again at the end)
   the wrist camera what the robot sees, with the middle square the classifier uses marked
 and over and under them: what the robot is doing, the pictures it has taken of the current part, the
-library of learned parts, and the classifier's scores for each learned part against its threshold.
+library of learned parts, and the classifier's scores for each learned part against its threshold. A
+subtitle over the scene camera explains each step, and cards at the start and end explain the idea and sum
+up the results.
 
 A frame is drawn each time a wrist camera image arrives (15 per second of simulated time), so the video
 plays at the speed of the simulation; the moments the network is busy are skipped.
@@ -64,13 +66,59 @@ class Status:
         self.library = {}       # learned part name -> a thumbnail (its straight-down crop)
         self.ranking = []       # [(part, score)] for the current part, once classified
         self.verdict = None     # (text, colour) once classified
+        self.explain = ''       # a subtitle explaining the current step, in plain words
+        self.card = None        # (title, [paragraphs]): a card over the scene camera, at the start and end
         self.threshold = threshold
+        self.nozzle = None      # where the torch's nozzle is in the wrist camera's picture: a box, or None
 
 
 # ------------------------------------------------------------------ drawing a frame
 
 def fonts(size, bold=False):
     return ImageFont.truetype(BOLD if bold else FONT, size)
+
+
+def wrap(draw, text, font, width):
+    """The text split into lines no wider than width pixels."""
+    lines = []
+    for paragraph in text.split('\n'):
+        line = ''
+        for word in paragraph.split():
+            if line and draw.textlength(line + ' ' + word, font=font) > width:
+                lines.append(line)
+                line = word
+            else:
+                line = f'{line} {word}'.strip()
+        lines.append(line)
+    return lines
+
+
+def draw_subtitle(draw, text, box):
+    """The explanation of the current step, in a dark band at the bottom of box, like a film's subtitles."""
+    font = fonts(22)
+    lines = wrap(draw, text, font, box[2] - box[0] - 48)
+    height = 18 + 30 * len(lines)
+    top = box[3] - 40 - height
+    draw.rounded_rectangle((box[0] + 12, top, box[2] - 12, top + height), radius=10, fill=(0, 0, 0, 185))
+    for i, line in enumerate(lines):
+        draw.text((box[0] + 24, top + 10 + 30 * i), line, font=font, fill=WHITE)
+
+
+def draw_card(draw, card, box):
+    """A title and paragraphs in a panel over the middle of box."""
+    title, paragraphs = card
+    left, right = box[0] + 60, box[2] - 60
+    body = fonts(23)
+    lines = []
+    for paragraph in paragraphs:
+        lines += wrap(draw, paragraph, body, right - left - 50) + ['']
+    height = 90 + 32 * len(lines)
+    top = (box[1] + box[3]) / 2 - height / 2
+    draw.rounded_rectangle((left, top, right, top + height), radius=14, fill=(16, 18, 22, 225),
+                           outline=AMBER, width=2)
+    draw.text((left + 25, top + 22), title, font=fonts(32, True), fill=AMBER)
+    for i, line in enumerate(lines):
+        draw.text((left + 25, top + 80 + 32 * i), line, font=body, fill=WHITE)
 
 
 def paste_fit(canvas, image, box):
@@ -98,6 +146,10 @@ def draw_frame(status, scene, wrist):
     draw.text((left + 16, top + 10), status.headline, font=fonts(30, True), fill=WHITE)
     draw.text((left + 16, top + 50), status.detail, font=fonts(20), fill=(210, 210, 210))
     draw.text((left + 10, SCENE_BOX[3] - 28), 'scene camera', font=fonts(16), fill=WHITE)
+    if status.card:
+        draw_card(draw, status.card, SCENE_BOX)
+    elif status.explain:
+        draw_subtitle(draw, status.explain, SCENE_BOX)
 
     # Wrist camera, with the square the classifier uses
     if wrist is not None:
@@ -106,11 +158,19 @@ def draw_frame(status, scene, wrist):
         half = few_shot.CROP * scale / 2
         draw.rectangle((cx - half, cy - half, cx + half, cy + half), outline=AMBER, width=3)
         draw.text((cx - half + 6, cy - half + 4), 'classifier crop', font=fonts(16), fill=AMBER)
+        if status.nozzle:                     # the torch's nozzle: point at it, it is greyed out for the classifier
+            nx = WRIST_BOX[0] + status.nozzle[2] * scale + 8
+            ny = WRIST_BOX[1] + (status.nozzle[1] + status.nozzle[3]) / 2 * scale
+            draw.text((nx, ny), '← torch nozzle:\n   greyed out for\n   the classifier', font=fonts(15),
+                      fill=WHITE, stroke_width=2, stroke_fill=(0, 0, 0))
     draw.text((WRIST_BOX[0] + 10, WRIST_BOX[3] - 28), 'wrist camera', font=fonts(16), fill=WHITE)
 
     # Under the wrist camera: the pictures of the current part, then the scores
     x0, y = WRIST_BOX[0], WRIST_BOX[3] + 14
-    draw.text((x0, y), f'Pictures of this part: {len(status.pictures)}', font=fonts(20, True), fill=WHITE)
+    heading = f'Pictures of this part: {len(status.pictures)}'
+    draw.text((x0, y), heading, font=fonts(20, True), fill=WHITE)
+    draw.text((x0 + draw.textlength(heading, font=fonts(20, True)) + 12, y + 4), '(what the classifier sees)',
+              font=fonts(15), fill=GREY)
     for i, picture in enumerate(status.pictures[-8:]):          # the latest 8, in a row
         canvas.paste(picture.resize((68, 68)), (x0 + i * 72, y + 32))
     y += 116
@@ -130,7 +190,10 @@ def draw_frame(status, scene, wrist):
 def draw_scores(draw, status, x0, y):
     """A bar per learned part, as long as its score (from SCORE_AXIS[0]), with the threshold marked, and the
     verdict under them."""
-    draw.text((x0, y), 'Score: similarity to each learned part', font=fonts(20, True), fill=WHITE)
+    heading = 'Score: similarity to each learned part'
+    draw.text((x0, y), heading, font=fonts(20, True), fill=WHITE)
+    draw.text((x0 + draw.textlength(heading, font=fonts(20, True)) + 12, y + 4), '(1.0 = identical)',
+              font=fonts(15), fill=GREY)
     bar_left, bar_right = x0 + 120, x0 + 500
     to_x = lambda score: bar_left + (bar_right - bar_left) * (score - SCORE_AXIS[0]) / (SCORE_AXIS[1] - SCORE_AXIS[0])
     y += 34
@@ -166,6 +229,8 @@ class RecordingScanner(part_scanner.PartScanner):
 
     def on_image(self, msg):
         super().on_image(msg)
+        if self.status.nozzle is None and self.tool_mask is not None:
+            self.status.nozzle = self.tool_mask.getbbox()          # (left, top, right, bottom), or None
         if self.recording:
             self.writer.write(draw_frame(self.status, self.scene, self.image))
 
@@ -203,39 +268,75 @@ def demo(scanner, status, library, embedder):
     world = spot_in_world(spot)
 
     status.headline, status.detail = 'Few-shot learning', 'Learn each part from a few pictures; no training'
-    scanner.hold(3)
+    status.card = ('Learning a part from a few pictures', [
+        'The robot will learn three weld parts it has never seen, from a few pictures of each, and then '
+        'recognise them, turned to new angles, and tell when a part is not one it has learned.',
+        'Nothing is trained. A neural network trained beforehand on everyday photos (ResNet-50, ImageNet) '
+        'turns each picture into 2048 numbers that describe how it looks: a feature vector. Learning a part '
+        'means storing its feature vectors; recognising one means finding the stored pictures that look most '
+        'like the new ones.'])
+    scanner.hold(12)
+    status.card = None
     for k, name in enumerate(LEARN):
         status.headline = f'Learning part {k + 1} of {len(LEARN)}: {name}'
         status.detail = 'Putting the part on the imaging spot'
         status.pictures, status.ranking, status.verdict = [], [], None
+        status.explain = 'A new part is put on the imaging spot, the place in front of the robot where it looks at parts.'
         put_part(scanner, name, world, 0)
         status.detail = 'Photographing it: straight down, then from around it'
+        status.explain = ('Step 1, photograph: the arm moves the wrist camera straight above the part, then around '
+                          'it, looking down from 50 degrees. Only the orange square of each picture is used. '
+                          'Viewpoints the arm cannot reach, or where the arm would be in the picture or the torch '
+                          'would hit the arm, are skipped.')
         part_scanner.learn(scanner, library, embedder, name, spot)
         status.library[name] = status.pictures[0]
         status.detail = (f'Stored {len(library.parts[name])} feature vectors: {len(status.pictures)} pictures, '
                          f'and the straight-down one turned in 30 degree steps')
-        scanner.hold(3)
+        status.explain = (f'Step 2, store: each of the {len(status.pictures)} pictures becomes a feature vector, '
+                          f'kept under the name {name}. The straight-down picture is also stored turned in 30 '
+                          f'degree steps: that is what the camera would see if the part were turned, so the part '
+                          f'can be recognised however it lies. That is all the learning there is.')
+        scanner.hold(8)
         remove_model(scanner, name)
 
+    results = []
     for name, yaw in TEST:
         status.headline = 'Which part is this?'
         status.detail = f'A part on the spot, turned {yaw} degrees (the truth is hidden from the robot)'
         status.pictures, status.ranking, status.verdict = [], [], None
+        status.explain = ('Now a part is put on the spot, turned to a new angle. The robot is not told which '
+                          'part it is' + (', and this one is not one it has learned.' if name not in LEARN else '.'))
         put_part(scanner, name, world, yaw)
         status.detail = 'Photographing it, then comparing with the learned pictures'
+        status.explain = ('Step 3, compare: the robot takes fewer pictures than when learning. Each becomes a '
+                          'feature vector, which is compared with every stored one by cosine similarity: '
+                          '1.0 means they look the same.')
         answer, ranking, _ = part_scanner.classify(scanner, library, embedder, spot, status.threshold)
         status.ranking = ranking
         truth = name if name in LEARN else 'not learned'
         right = answer == (name if name in LEARN else None)
+        results.append(right)
         status.verdict = (f'{answer or "unknown part"}: {"right" if right else "wrong"}',
                           GREEN if right else RED)
         status.headline = f'It is {answer}' if answer else 'Unknown part: no score reaches the threshold'
         status.detail = f'Truth: {truth}'
-        scanner.hold(5)
+        status.explain = ('Step 4, decide: a part\'s score is how close each new picture comes to that part\'s '
+                          'stored pictures, averaged. The best-scoring part is the answer if its score passes '
+                          f'the red threshold line ({status.threshold}); if no part reaches it, the part is '
+                          'called unknown.')
+        scanner.hold(9)
         remove_model(scanner, name)
     status.headline, status.detail = 'Done', f'{len(LEARN)} parts learned, {len(TEST)} parts classified'
-    status.pictures, status.ranking, status.verdict = [], [], None
-    scanner.hold(3)
+    status.pictures, status.ranking, status.verdict, status.explain = [], [], None, ''
+    unknown_right = [right for (name, _), right in zip(TEST, results) if name not in LEARN]
+    status.card = ('Summary', [
+        f'{len(LEARN)} parts learned, from a few pictures each, with no training.',
+        f'{sum(results)} of {len(TEST)} parts identified correctly'
+        + (f'; the part it had not learned was {"" if all(unknown_right) else "not "}reported as unknown.'
+           if unknown_right else '.'),
+        'Telling learned parts apart works well. Saying "unknown" is harder, because every weld part is grey '
+        'metal plates on the same table: an unknown part can look a lot like a learned one.'])
+    scanner.hold(10)
 
 
 def main():
