@@ -188,15 +188,17 @@ def draw_frame(status, scene, wrist):
 
 
 def draw_scores(draw, status, x0, y):
-    """A bar per learned part, as long as its score (from SCORE_AXIS[0]), with the threshold marked, and the
-    verdict under them."""
+    """A bar per learned part, as long as its score, on a scale from SCORE_AXIS[0] to SCORE_AXIS[1] drawn
+    under them, with the threshold marked, and the verdict under the scale."""
     heading = 'Score: similarity to each learned part'
     draw.text((x0, y), heading, font=fonts(20, True), fill=WHITE)
     draw.text((x0 + draw.textlength(heading, font=fonts(20, True)) + 12, y + 4), '(1.0 = identical)',
               font=fonts(15), fill=GREY)
     bar_left, bar_right = x0 + 120, x0 + 500
     to_x = lambda score: bar_left + (bar_right - bar_left) * (score - SCORE_AXIS[0]) / (SCORE_AXIS[1] - SCORE_AXIS[0])
-    y += 34
+    threshold_x = to_x(status.threshold)
+    draw.text((threshold_x, y + 36), f'threshold {status.threshold}', font=fonts(14), fill=RED, anchor='mb')
+    y += 44
     for i, (name, score) in enumerate(status.ranking):
         row = y + i * 34
         colour = (GREEN if score >= status.threshold else AMBER) if i == 0 else GREY  # the best: accepted?
@@ -204,11 +206,17 @@ def draw_scores(draw, status, x0, y):
         draw.rectangle((bar_left, row + 2, bar_right, row + 22), fill=(50, 52, 58))
         draw.rectangle((bar_left, row + 2, max(bar_left, to_x(score)), row + 22), fill=colour)
         draw.text((bar_right + 10, row), f'{score:.3f}', font=fonts(18), fill=WHITE)
-    threshold_x = to_x(status.threshold)
-    bottom = y + len(status.ranking) * 34
-    draw.line((threshold_x, y - 6, threshold_x, bottom), fill=RED, width=2)
-    draw.text((threshold_x, bottom), f'threshold {status.threshold}', font=fonts(14), fill=RED, anchor='ma')
-    draw.text((x0, bottom + 24), status.verdict[0], font=fonts(24, True), fill=status.verdict[1])
+    bottom = y + len(status.ranking) * 34 - 6
+
+    # The scale: a line under the bars with a tick and a label every 0.05 (the bars start at SCORE_AXIS[0],
+    # not at 0, so that the small differences between scores show)
+    draw.line((bar_left, bottom + 4, bar_right, bottom + 4), fill=GREY, width=1)
+    for tick in np.arange(SCORE_AXIS[0], SCORE_AXIS[1] + 1e-9, 0.05):
+        x = to_x(tick)
+        draw.line((x, bottom + 4, x, bottom + 10), fill=GREY, width=1)
+        draw.text((x, bottom + 12), f'{tick:.2f}', font=fonts(14), fill=GREY, anchor='ma')
+    draw.line((threshold_x, y - 4, threshold_x, bottom + 4), fill=RED, width=2)
+    draw.text((x0, bottom + 36), status.verdict[0], font=fonts(24, True), fill=status.verdict[1])
 
 
 # ------------------------------------------------------------------ the recording scanner
